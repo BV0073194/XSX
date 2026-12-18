@@ -1,5 +1,4 @@
 // Diagnostic stage only. Fixed built-in guest code is the only executable input.
-#include "xvd_signature.hpp"
 namespace recovery_stage
 {
 #include "recovery_guest.inc"

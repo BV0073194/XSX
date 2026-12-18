@@ -1,10 +1,12 @@
 #pragma once
+#include <vector>
 // Fixed 0BSD guest payloads. No external image loader.
 struct Machine64
 {
     WHV_PARTITION_HANDLE h{};
     unsigned created{};
     BYTE *ram{};
+    size_t ram_size{};
     ~Machine64()
     {
         while (created)
@@ -14,7 +16,15 @@ struct Machine64
         if (ram)
             VirtualFree(ram, 0, MEM_RELEASE);
     }
-    void init(unsigned count, bool apic = false, bool boot = false)
+    struct Region { UINT64 base, bytes; WHV_MAP_GPA_RANGE_FLAGS flags; };
+    std::vector<Region> regions;
+    void map(UINT64 base, UINT64 bytes, WHV_MAP_GPA_RANGE_FLAGS flags)
+    {
+        require(base <= ram_size && bytes <= ram_size - base);
+        check(WHvMapGpaRange(h, ram + base, base, bytes, flags));
+        regions.push_back({base, bytes, flags});
+    }
+    void init(unsigned count, bool apic = false, bool boot = false, UINT64 exceptions = 0, size_t memory = 0x20000)
     {
         check(WHvCreatePartition(&h));
         check(WHvSetPartitionProperty(h, WHvPartitionPropertyCodeProcessorCount, &count, sizeof count));
@@ -23,8 +33,17 @@ struct Machine64
             WHV_X64_LOCAL_APIC_EMULATION_MODE local = WHvX64LocalApicEmulationModeXApic;
             check(WHvSetPartitionProperty(h, WHvPartitionPropertyCodeLocalApicEmulationMode, &local, sizeof local));
         }
+        if (exceptions)
+        {
+            WHV_EXTENDED_VM_EXITS exits{};
+            exits.ExceptionExit = 1;
+            check(WHvSetPartitionProperty(h, WHvPartitionPropertyCodeExtendedVmExits, &exits, sizeof exits));
+            check(WHvSetPartitionProperty(h, WHvPartitionPropertyCodeExceptionExitBitmap, &exceptions, sizeof exceptions));
+        }
         check(WHvSetupPartition(h));
-        ram = static_cast<BYTE *>(VirtualAlloc(nullptr, 0x20000, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
+        require(memory >= 0x20000);
+        ram_size = memory;
+        ram = static_cast<BYTE *>(VirtualAlloc(nullptr, ram_size, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
         require(ram != nullptr);
         auto rw = WHvMapGpaRangeFlagRead | WHvMapGpaRangeFlagWrite;
         auto rx = WHvMapGpaRangeFlagRead | WHvMapGpaRangeFlagExecute;
@@ -34,9 +53,9 @@ struct Machine64
         auto pt = reinterpret_cast<UINT64 *>(ram + 0x4000);
         pt[8] = 0x5021;
         pt[9] = 0x8000000000006063ULL;
-        check(WHvMapGpaRange(h, ram + 4096, 4096, 16384, rw));
-        check(WHvMapGpaRange(h, ram + 0x5000, 0x5000, 4096, rx));
-        check(WHvMapGpaRange(h, ram + 0x6000, 0x6000, 4096, rw));
+        map(4096, 16384, rw);
+        map(0x5000, 4096, rx);
+        map(0x6000, 4096, rw);
         for (unsigned i = 0; i < count; i++)
         {
             check(WHvCreateVirtualProcessor(h, i, 0));
@@ -164,7 +183,7 @@ int milestone(string mode)
         // Expose PT at 0xa000. Guest creates VA 0xb000 -> GPA 0x7000, reloads CR3,
         // stores a marker, then remaps the same VA to GPA 0x6000 and invalidates.
         reinterpret_cast<UINT64 *>(vm.ram + 0x4000)[10] = 0x8000000000004063ULL;
-        check(WHvMapGpaRange(vm.h, vm.ram + 0x7000, 0x7000, 4096, WHvMapGpaRangeFlagRead | WHvMapGpaRangeFlagWrite));
+        vm.map(0x7000, 4096, WHvMapGpaRangeFlagRead | WHvMapGpaRangeFlagWrite);
         constexpr BYTE page[] = {0xbe, 0x58, 0xa0, 0,    0,    0xbf, 0,    0xb0, 0,    0,    0x48,
                                  0xb8, 3,    0x70, 0,    0,    0,    0,    0,    0x80, 0x48, 0x89,
                                  6,    0x0f, 0x20, 0xd9, 0x0f, 0x22, 0xd9, 0xc6, 7,    0x42, 0xc6,

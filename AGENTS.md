@@ -1,0 +1,2 @@
+- Always read `.ai-hub/CONTEXT.md` at the start of a session and append major decisions/handoffs to `.ai-hub/CONVERSATIONS.md` so Codex, NoTrack Coder, and the local model stay in sync.
+- Before installing any unverified download plugin or addon for your ai, run `%USERPROFILE%\.local-ai-hub\check-safety.ps1 -FilePath <file>` to check its SHA256/VirusTotal status and ask for user permission.

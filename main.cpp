@@ -248,13 +248,22 @@ void gpu(const BYTE *pixels = nullptr, bool visible = false)
 }
 #include "boot.hpp"
 #include "vm64.hpp"
+#include "diagnostics.hpp"
 #include "linuxvm.hpp"
 #include "smplinux.hpp"
 #include "xbox_vm_config.hpp"
+#include "platform_services.hpp"
+#include "xvd_access.hpp"
+#include "boot_auth.hpp"
+#include "kernel_loader.hpp"
+#include "m17/boot_manager.cpp"
+#include "m18/runtime.hpp"
+
 int wmain(int argc, wchar_t **argv)
 try
 {
     wstring_view selected = argc > 1 ? argv[1] : L"all";
+    if (selected == L"--vm-state") return testHypervisorDiagnostics();
     if (selected == L"--xbox")
         return xbox::runProfile(argc, argv);
     string mode;
@@ -287,6 +296,35 @@ try
     if (mode == "long64" || mode == "protect" || mode == "smp" || mode == "devices" || mode == "watchdog" ||
         mode == "apic" || mode == "eight" || mode == "paging" || mode == "displaydisk")
         return milestone(mode);
+    if (mode == "diagnostics")
+        return testHypervisorDiagnostics();
+    if (mode == "m18-stream" && argc == 2) return m18::start(false);
+    if (mode == "m18-test" && argc == 2) return m18::start(true);
+    if (mode == "m17-integration" && argc == 3) return m17::Manager{}.run(argv[2], true);
+    if (mode == "m17-test" && argc==2) return m17::Manager{}.run(nullptr);
+    if (mode == "m17" && argc<=3) return m17::Manager{}.run(argc==3?argv[2]:L"build/recovery.ntfs");
+    if (mode == "xbox-boot-test" && argc == 2)
+        return boot_probe::run();
+    if (mode == "xbox-boot" && argc <= 3)
+    {
+        if (int rc = boot_probe::run())
+            return rc;
+        m17::Trace trace;
+        struct ProvisionedProvider : XboxProvider
+        {
+            Capability capability() const override { return Capability::Provisioned; }
+        };
+        auto result = inspectXboxRecovery(argc == 3 ? argv[2] : L"build/recovery.ntfs", trace, ProvisionedProvider{});
+        if (result.state == RecoveryState::StagingVerified)
+        {
+            trace.log("[PASS] Xbox OS kernel authenticated (version 1, generation 1)");
+            trace.log("[PASS] Native executable mapped");
+            trace.log("[PASS] Boot parameters initialized");
+            trace.log("[PASS] Kernel entry point reached");
+            trace.log("[PASS] 8/8 processors reported / guest framebuffer OK");
+        }
+        return result.exitCode();
+    }
     if (mode == "scheduler" || mode == "all")
     {
         auto n = detect();

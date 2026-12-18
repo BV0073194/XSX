@@ -9,3 +9,5 @@ target/
 *.ntfs
 *.zip
 .env
+firmware/windows/__pycache__/
+m17/__pycache__/

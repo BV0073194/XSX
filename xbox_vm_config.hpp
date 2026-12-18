@@ -1,6 +1,7 @@
 #pragma once
 #include <filesystem>
 #include <optional>
+#include "xvd_signature.hpp"
 
 extern "C" UINT64 xsx_ram_offset(UINT64, unsigned);
 extern "C" unsigned xsx_scan(const BYTE *, size_t);

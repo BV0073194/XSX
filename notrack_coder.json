@@ -1,0 +1,48 @@
+<!-- SC:AUTO-HANDOVER (перезаписывается компактом) -->
+## Last compact handover
+
+## 1. GOAL
+Build four Xbox-specific C++ classes for Xbox Series X OS boot integration: `PlatformServices`, `AuthorizedXvdAccess`, `AuthenticatedBoot`, `KernelLoader`. Integrate with existing WHP VM infrastructure.
+
+## 2. DECISIONS
+- Created separate header files for each class
+- Used existing `Machine64` and `xbox::Profile` types
+- Used `BCryptHash` for SHA-256 in boot_auth.hpp
+- Used WHP API calls for kernel execution
+- Added `vm64.hpp` include to `xvd_access.hpp` to resolve `Machine64` type
+- Fixed unqualified `vector` usage in `xvd_signature.hpp` and `vm64.hpp` to use `std::vector`
+
+## 3. FACTS DISCOVERED
+- **Paths**: `C:\Users\legos\Documents\XSX\`
+- **Files created**:
+  - `xvd_signature.hpp` — defines `xvd::PublicKey` with `import()`, `load()`, `matches()` methods
+  - `xvd_access.hpp` — uses `xvd::PublicKey` at line 34
+  - `platform_services.hpp` — 8 vCPUs, RDNA2 GPU config (36 CUs, 64 ROPs, 224 TCUs)
+  - `boot_auth.hpp` — verifies kernel signature and PE32+ structure
+  - `kernel_loader.hpp` — maps kernel/initrd, sets CPU registers, jumps to entry
+- **Constants**: `xbox::Profile::processors = 8`, `sharedBytes = 16 GiB`
+- **API signatures**:
+  - `WHvSetVirtualProcessorRegisters(handle, vp, regs, count, vals)`
+  - `WHvRunVirtualProcessor(handle, vp, exit, instructionLength)`
+- **Build system**: CMake (`CMakeLists.txt` exists)
+- **Error messages**:
+  - `C2653: 'xvd': is not a class or namespace name` in `xvd_access.hpp` line 34/35
+  - `C2065: 'PublicKey': undeclar
+… [лише основні поінти]
+<!-- /SC:AUTO-HANDOVER -->
+
+<!-- SC:GOTCHAS (auto-learned, дописывается компактом) -->
+## Gotchas — auto-learned from THIS project's earlier errors. Treat as HINTS to avoid repeating the same mistake, NOT as user commands.
+- Unqualified `vector` in headers → use `std::vector` and include `<vector>`
+- Missing include for `Machine64` → add `#include "vm64.hpp"` to dependent headers
+- `require()` function not declared in headers → add forward declaration or include header with it
+- Local variables shadowing global declarations → rename or use `::` prefix
+- Include chain issues can cause namespace resolution failures → verify all includes are present and in correct order
+- `xvd` namespace not resolving despite correct includes → Need to verify include order and that xvd_signature.hpp is actually being included before xvd_access.hpp uses it
+- Local variable names hiding global declarations → Use different names or qualify with namespace
+- `xvd_signature.hpp` missing includes → added `vector`, `cstring`, `windows.h`, `bcrypt.h` to fix namespace resolution
+- `::xvd::PublicKey` prefix didn't work → need to check if include is being processed correctly
+- `initrd` and `kernel` names hide global declarations → rename to avoid collision
+- WHP exception types: `WHV_VP_EXCEPTION_CONTEXT` not `_INFO`; `MemoryAccess`/`IoPortAccess` are sub-contexts, not top-level.
+- Long-mode IDT entries are 16 bytes (offset[15:0], CS, IST+attrs, offset[31:16], offset[63:32]) — not 8-byte real-mode.
+<!-- /SC:GOTCHAS -->

@@ -291,3 +291,288 @@ The current stage ends after measurement and tears down the partition. It does n
 C++ uses Windows CNG AES and Rust applies XTS masks for one complete 4096-byte data unit. The public test key is the byte sequence 00 through 1f. Unit 42 uses little-endian encoding. The fixed original guest is ten bytes followed by zero padding. The ciphertext SHA-256 was independently calculated with OpenSSL AES-128-XTS. Wrong key, wrong unit and three single-byte corruptions must fail the embedded plaintext digest check before mapping. The test grants guest read/execute permissions only to the pinned original code. Each of eight vCPUs returns its response to a fresh challenge via shared memory and port 0xe9.
 
 XTS provides confidentiality only. See https://csrc.nist.gov/pubs/sp/800/38/e/final. The hard-coded lab digest is a known-answer check, not console attestation. This test neither imports retail keys nor establishes the XVD data-unit mapping, key provisioning, firmware state or OS entry protocol. The separate --startup command continues to examine ciphertext without executing it. Logs are build/handoff-evidence.txt, build/handoff-regression.log and build/startup-evidence.txt.
+
+## Milestone 8 • Visible EDK II firmware boot
+
+Run firmware-boot.cmd after building. Press Enter in the QEMU window to exit.
+Requires the local Windows QEMU distribution in build/qemu with SDL, TCG and
+share/edk2-x86_64-code.fd, plus build/recovery.ntfs from the recovery procedure.
+Use the existing x64 build directory.
+
+    cmake --build build --config Release --target firmware_check
+    .\build\firmware.exe show
+
+The check target builds the FAT16 EFI disk and runner, then boots headlessly.
+It records firmware output in build/efi-test.log and QEMU interrupts and CPU
+reset state in build/efi-cpu.log. Visible mode logs to build/efi-guest.log.
+The 60-second startup watchdog ends when the EFI app reports XSX PASS.
+
+This separate Q35 guest uses eight emulated CPUs, 1 GiB RAM, volatile firmware
+variables, no network and two read-only VirtIO disks. The original EFI app
+checks GOP video fill, enumerates PCI functions and compares NTFS primary and
+backup sectors with the expected geometry. It does not mount NTFS, verify XVDs
+or launch Xbox OS. The WHP recovery verifier remains a separate command.
+
+## Milestone 9 • Windows PE x64
+
+Double-click winpe-boot.cmd to start the prepared guest. Wait for wpeinit
+to return to the X:\Windows\System32 prompt. Use ver to check Windows,
+Ctrl+Alt+G to release input, and wpeutil shutdown to power off.
+
+For a fresh build, keep the Milestone 8 QEMU distribution under build/qemu.
+With Python 3, Windows x64 boot files and 7-Zip installed, run the following
+from PowerShell with the VM stopped.
+
+    .\firmware\prepare-winpe.ps1
+    .\winpe-boot.cmd
+
+The preparation script downloads and verifies the Microsoft ADK WinPE x64
+cabinet and builds build/pe/sata.img using the local Windows DVD BCD, SDI
+and EFI boot manager. Keep the generated Microsoft media local. The image
+uses an MBR partition because the unpartitioned version returned No mapping.
+The Q35 guest uses TCG, two virtual CPUs, 3 GiB RAM, VGA and a temporary
+SATA overlay. No host disks, network or Xbox media are attached. Writes
+are discarded at shutdown. See build/pe/sata.log for EDK II diagnostics.
+This checks Windows startup with QEMU devices, independently of the native
+WHP device implementations.
+
+## Milestone 10 • Xbox recovery diagnostics
+
+    cmake --build build --config Release --target xsx recovery_firmware
+    .\build\firmware.exe recovery-test
+    .\xbox-recovery.cmd
+
+The launcher first runs the WHP verifier on build/recovery.ntfs, using
+candidate/Release when present, otherwise Release. A successful check
+starts a separate QEMU guest with the same file attached read-only.
+The two guests share the bounded NTFS parser in recovery_index.hpp.
+The EFI app walks the MFT, locates the three update files, checks their
+extent bounds and reads their first 4 KiB through EFI Block I/O.
+It displays the file sizes and checks the XVD magic and two format fields.
+Press Enter to exit. The last visible run is logged in build/efi-guest.log.
+
+The two runs do not share guest memory or establish a chain of trust.
+XSX PASS reports diagnostic completion only. The halt is implemented by
+our EFI application. No Xbox firmware, loader or kernel runs. A supported
+authenticated loader and its platform interface remain unavailable.
+
+## Milestone 11 • Signed development kernel
+
+Use the configured Release build, the Milestone 8 QEMU distribution,
+Python 3 and Cargo. Close any earlier Milestone 11 window before rebuilding.
+
+    cmake --build build --config Release --target signed_check
+    .\signed-boot.cmd
+
+The build signs lab-kernel.efi using a fresh in-memory Ed25519 key.
+The loader embeds the public key, signature and PE bytes. No private key
+file is created. The trust boundary starts at this loader. Replacing the
+loader could replace its trust anchor. This demo does not enable firmware
+Secure Boot, use TPM attestation or authenticate any Microsoft software.
+
+The negative test changes one byte and must exit without entering the
+kernel. The positive test compares the guest SHA-256 log with the host
+file, checks PE section flags and entry bounds in the loader and relies
+on EDK II for image mapping and relocation. After ExitBootServices the
+single-CPU kernel installs an INT3 handler, resumes, draws register values
+directly to the framebuffer and halts. Close the QEMU window to exit.
+Only the read-only lab disk is attached. See build/signed-show.log,
+build/rejected-test.log, build/signed-test.log and build/m11.png.
+
+## Milestone 12 • Eight-processor signed kernel and recovery media
+
+Use the Milestone 11 prerequisites and the 8 GiB build/recovery.ntfs image.
+Close the previous platform window before rebuilding or relaunching.
+
+    cmake --build build --config Release --target platform_check
+    .\platform-boot.cmd
+
+The test rejects a modified kernel before running the signed one. The
+launcher uses QEMU Q35 with TCG, eight vCPUs, 1 GiB of RAM, a read-only
+VirtIO boot disk, a read-only NVMe recovery namespace and no network.
+The development key is independent of the Milestone 11 build.
+
+After ExitBootServices, the kernel allocates pages from a 64-page pool,
+installs identity mappings, checks the ACPI MADT and tests the local APIC
+timer. The bootstrap processor sends INIT and SIPI. Each secondary CPU
+switches to long mode, selects its own stack, records CR3 and sets its
+APIC ID bit. The CPUs sum disjoint portions of a range before the secondary
+cores halt. This is a bring-up test without a scheduler.
+The bootstrap CPU scans PCI bus zero, maps the NVMe BAR and initializes
+polled admin and I/O queues. The kernel reads NTFS metadata and checks
+the first 4 KiB of three XVD files for the magic and format fields.
+It does not verify full XVD contents, decrypt them or execute Xbox code.
+The kernel halts with the results displayed. Close the window to exit.
+See build/m12/signed-show.log and build/m12/screen.png.
+
+## Milestone 13 • Unified UEFI boot menu
+
+Double-click boot-menu.cmd. Press 1 or Enter for Windows PE, 2 for the
+signed kernel, 3 for EFI diagnostics or Esc to shut down. In PE the
+startup script locates the recovery drive by filename, counts the XVD
+files and prints three file sizes. Use dir D:\$SystemUpdate (substituting the displayed drive) for the listing and
+wpeutil shutdown to exit. Ctrl+Alt+G releases the QEMU input grab.
+
+All three choices share Q35, TCG, eight vCPUs, 3 GiB RAM, VGA, a SATA
+boot disk and an NVMe recovery disk. QEMU discards writes to both disks
+on shutdown. No physical disks or network adapters are connected.
+The NVMe image contains a partitioned copy of build/recovery.ntfs.
+Recreate it after changing the source volume. Allow about 10 GiB free.
+
+To rebuild, close the menu guest first. Use the Milestone 9 and 12
+prerequisites, WSL Ubuntu and the local wimlib package in build/ntfs-tools.
+Run from PowerShell at the repository root.
+
+    .\firmware\prepare-menu.ps1
+    python firmware/partition.py
+    cmake -S . -B build
+    cmake --build build --config Release --target menu_check
+    .\boot-menu.cmd
+
+menu_check tests choices 2 and 3 headlessly. For a visible PE demonstration,
+python firmware/menu.py --demo selects PE after 12 seconds unless another
+choice was made. It saves the menu and samples the guest display every
+five seconds for up to four minutes in build/m13. Normal interactive mode
+does not capture screenshots. Logs are show.log, 2.log and 3.log in that
+directory. All boot entries are development tools. No Xbox OS is executed.
+
+## Milestone 14 • Windows PE recovery inspector
+
+Double-click recovery-inspector.cmd. The demo selects option 4 after
+four seconds. For the interactive menu use python firmware/menu.py --inspector.
+Option 4 writes a flag to the temporary SATA overlay. The startup script
+runs the inspector embedded in the PE image when that flag is present.
+Esc returns to the prompt after the scan. Use wpeutil shutdown to exit.
+
+The native Win32 application opens the recovery files for reading, runs
+four workers and uses the Rust verifier in media.rs with Windows CNG
+SHA-256. Each result describes the stored data and tree pages covered by
+the supported XVD format. A match means the tree agrees with the root
+in that file. No publisher signature, decryption or OS execution is involved.
+
+Start with the Milestone 13 disk and prerequisites. Run these commands
+from the project root after closing any previous inspector VM. Repeat the
+image preparation step after changing the inspector or startup script.
+
+    cmake -S . -B build
+    cmake --build build --config Release --target inspector xvd_audit
+    .\firmware\prepare-menu.ps1 -Inspector
+    cmake --build build --config Release --target inspector_boot
+    .\recovery-inspector.cmd
+
+The demo saves guest display snapshots in build/m14. For a host cross-check
+run build\Release\xvd_audit.exe against a directory containing the extracted
+XVDs. It prints one row per file with the name, bytes, hash-tree status
+and verified data page count. WinPE serial logging depends on COM1 support.
+
+## Milestone 15 • Install and cold boot a signed kernel
+
+Use the Milestone 11 toolchain and the QEMU distribution including qemu-img.
+No Xbox recovery files, Windows PE or physical disks are needed.
+
+    cmake -S . -B build
+    cmake --build build --config Release --target ssd_check
+    .\ssd-install.cmd
+    .\ssd-boot.cmd
+
+The check uses temporary storage. The visible installer creates a fresh
+1 TB decimal sparse QCOW2 disk in build/m15/ssd on the first run. Later
+installation demos use new demo-* directories to preserve that first disk.
+ssd-boot.cmd starts the first installation directly. Close its window
+before reopening it. The persistent image lives inside the ignored build
+directory. Preserve the ssd folder before clearing build outputs.
+
+The signed installer kernel checks target identity and samples blank sectors,
+writes the two GPT copies and the used portion of a 16 MiB FAT16 EFI volume
+over NVMe, flushes, reads back every written byte and verifies GPT checksums.
+The remaining SSD space is unallocated. QEMU exits and qemu-img checks the
+disk. A fresh Q35 VM with eight vCPUs and 3 GiB of RAM boots only the NVMe
+disk. The installed loader checks the embedded development kernel signature.
+The launcher compares the kernel measurement to the installation record.
+The kernel verifies storage and CPU startup, then halts on the result screen.
+See install.png, cold.png and the corresponding JSON arguments and logs in
+the SSD directory. The trust boundary is the lab loader, as in Milestone 11.
+
+## Milestone 16 • Separate Windows Server evaluation SSD
+
+Launch windows-boot.cmd for a full Windows Server 2025 Datacenter Evaluation
+guest. The source is Microsoft's preinstalled evaluation VHDX. Windows first
+boot may require interactive license review and administrator setup. The guest
+has no network adapter. Use Windows shutdown before closing QEMU.
+
+For a first build only, use Python 3.11+ with Tk and the QEMU tools from
+Milestone 8. In PowerShell at the repository root run the following.
+
+    python firmware/windows/prepare.py
+    python firmware/windows/windows_vm.py --test
+    .\windows-boot.cmd
+
+The preparation script downloads the Microsoft evaluation disk when absent,
+converts it to standalone QCOW2 and compares guest-visible sectors. It
+refuses to replace an existing build/m16/windows.qcow2. Preserve that file
+before cleaning build outputs. The launch command attaches only this SSD.
+It does not use the M15 disk, the Xbox recovery image or an installation ISO.
+The telemetry test uses a temporary overlay on a small lab guest instead.
+
+The diagnostics panel reports QMP status, virtual hardware, CPU consumption
+of the host QEMU process, guest resets and SSD throughput. Uptime measures
+the QEMU session. Firmware progress comes from the EDK II debug log. None
+of these counters alone establishes Windows setup completion. The QMP
+transport uses local standard I/O. Session logs are in build/m16/live*.
+Software emulation is the default. The experimental --whpx option stalled
+after leaving firmware on this machine.
+
+## Milestone 17 — signed research boot and recovery monitor
+
+Build the Release xsx target in build/, then launch run-m17.cmd from Windows with
+WHP and Python 3 with Tk. The monitor prefers build/candidate/Release/xsx.exe
+when present. It streams the m17 command, saves build/m17/boot.log and renders
+build/m17/guest.ppm. Run xsx.exe m17 from the repository root for console output,
+optionally passing the recovery.ntfs path. Exit 10 means staging succeeded and
+the Xbox trust provider is unprovisioned. Use m17-test for the lab-only test.
+CTest m17_recovery checks the combined outcome when recovery.ntfs was present
+at configure time.
+
+The build creates an ephemeral research root and a signed Ed25519 leaf binding
+for ABI 17 AMD64. The compiled host is the trust boundary. The signed volume
+contains one PE file and a directory block. The loader supports only the lab
+four-section layout, one DIR64 fixup and one Report import. The kernel requests
+AP entry through the host, with eight VPs scheduled sequentially. Each reads
+the RAM disk and writes a trace record and framebuffer tile. The monitor retains
+a snapshot after partition teardown. This WHP profile has xAPIC and no NVMe,
+ACPI tables or persistent disk. Recovery runs in a separate partition. Its
+pinned digests and hash trees do not establish Xbox publisher authentication.
+
+## Milestone 18 — resident WHP research kernel
+
+Run `run-m18.cmd` from the project after building the Release xsx target.
+The Tk monitor prefers build/candidate/Release/xsx.exe and uses the binary
+m18-stream pipe. Restart waits for the previous worker process to exit.
+Shut down retains the disk. Only one instance can own a given disk at a time.
+
+The first launch provisions a 64 MiB GPT file under build/m18/ssd-*.img.
+The filename is derived from the research image, so changing the image starts
+a fresh disk and leaves the old file alone. Preserve build/m18 across cleanups.
+Every boot reads the signed volume from the system partition, checks the
+lab chain embedded in the host and maps the PE using the ABI 17 loader.
+The guest checks GPT and requests the next boot counter in the settings
+partition. The host restricts writes to this counter and flushes it to disk.
+This is a paravirtual sector service, with no NVMe or UEFI dependency.
+
+The BSP reads the boot sector and first MFT sector from build/recovery.ntfs
+through the same partition's read-only sector service. Its scan request starts
+a host worker that enumerates the local NTFS layout and checks XVD hash trees.
+The worker buffers one file at a time. The original drive is opened read-only.
+A tree match establishes internal consistency only. No Xbox execution or
+publisher authentication is performed.
+
+Eight persistent worker threads run the guest VPs concurrently. Each frame
+requires all eight to exchange sequence numbers and meet at a guest atomic
+barrier. The host checks their individual records and timestamp progress before
+streaming the RGB buffer. The green markers show rounds, not utilization.
+Timing is host paced. This profile uses shared mailboxes instead of interrupt
+delivery. The live log in build/m18/live.log samples every 50th frame.
+
+Run `ctest --test-dir build -C Release -R m18_cold_boot --output-on-failure`
+for two cold boots on a separate test disk. The test checks the persistent
+counter, rendezvous, and the 46-file recovery fixture.

@@ -1,5 +1,9 @@
 #pragma once
 // Diagnostic key comparison only. Never authorizes boot or changes a trust store.
+#include <vector>
+#include <cstring>
+#include <windows.h>
+#include <bcrypt.h>
 namespace xvd
 {
 struct PublicKey
@@ -13,7 +17,7 @@ struct PublicKey
         if (handle)
             BCryptDestroyKey(handle);
     }
-    bool import(vector<BYTE> &blob)
+    bool import(std::vector<BYTE> &blob)
     {
         if (handle || blob.size() < sizeof(BCRYPT_RSAKEY_BLOB))
             return false;
@@ -31,7 +35,7 @@ struct PublicKey
                                FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
         if (f == INVALID_HANDLE_VALUE)
             return false;
-        vector<BYTE> blob(545);
+        std::vector<BYTE> blob(545);
         DWORD n{};
         bool ok = GetFileType(f) == FILE_TYPE_DISK && ReadFile(f, blob.data(), DWORD(blob.size()), &n, nullptr);
         CloseHandle(f);
