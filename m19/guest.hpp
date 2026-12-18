@@ -4,19 +4,23 @@ namespace m19
 {
 static void readDisk(volatile m18::Live *s, unsigned id)
 {
+    unsigned slot = id % 16;
     auto q = (volatile Command *)queue;
     auto cq = (volatile Completion *)completion;
-    q[id].op = (id << 16) | 2;
-    q[id].ns = 1;
-    q[id].prp = m18::buffer;
-    q[id].lba = s->lba;
+    q[slot].op = (id << 16) | 2;
+    q[slot].ns = 1;
+    q[slot].prp = m18::buffer;
+    q[slot].lba = s->lba;
     Report(ring);
-    if(s->capacity) {
+    if (s->capacity)
+    {
         asm volatile("sti" ::: "memory");
-        while(*(volatile unsigned*)(irq+12)<id+1) asm volatile("pause");
+        while (*(volatile unsigned *)(irq + 12) < id + 1)
+            asm volatile("pause");
         asm volatile("cli" ::: "memory");
     }
-    if (cq[id].cid != id || cq[id].status != 1 || cq[id].qid != 1 || cq[id].head != id + 1)
+    if (cq[slot].cid != id || cq[slot].status != (id < 16 ? 1 : 0) || cq[slot].qid != 1 ||
+        cq[slot].head != (id + 1) % 16)
         Report(0xbad);
 }
 static void validate(const Handoff *handoff)

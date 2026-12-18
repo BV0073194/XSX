@@ -1,5 +1,6 @@
 #pragma once
 #include "../m20/package.hpp"
+#include "../m21/package.hpp"
 namespace m18
 {
 using namespace m17;
@@ -83,7 +84,7 @@ struct SSD
         put(p + 16, crc(p, 92), 4);
         return s;
     }
-    SSD(bool test, bool chain=false)
+    SSD(bool test, bool chain = false, bool services = false)
     {
         mbr[450] = 0xee;
         mbr[451] = mbr[452] = mbr[453] = 255;
@@ -100,21 +101,41 @@ struct SSD
             auto name = i ? L"Settings" : L"Research OS";
             memcpy(e + 56, name, wcslen(name) * 2);
         }
-        if(chain) {
-            auto e=entries.data()+256;
-            put(entries.data()+40,m20::slot-1);
-            memcpy(e,"XSX-LAB-VOLUME20",16);
-            memcpy(e+16,"XSX-STAGE-TWO-20",16);
-            put(e+32,m20::slot); put(e+40,settings-1);
-            memcpy(e+56,L"Stage two",18);
+        if (chain)
+        {
+            auto e = entries.data() + 256;
+            put(entries.data() + 40, m20::slot - 1);
+            memcpy(e, "XSX-LAB-VOLUME20", 16);
+            memcpy(e + 16, "XSX-STAGE-TWO-20", 16);
+            put(e + 32, m20::slot);
+            put(e + 40, settings - 1);
+            memcpy(e + 56, L"Stage two", 18);
+        }
+        if (services)
+        {
+            auto e = entries.data() + 384;
+            put(entries.data() + 256 + 40, m21::slot - 1);
+            memcpy(e, "XSX-LAB-VOLUME21", 16);
+            memcpy(e + 16, "XSX-SERVICES-021", 16);
+            put(e + 32, m21::slot);
+            put(e + 40, settings - 1);
+            memcpy(e + 56, L"Services", 16);
         }
         auto hash = digest(lab::payload);
         wchar_t path[128];
         swprintf_s(path, L"build/m18/%s-%08x%08x.img", test ? L"test" : L"ssd", crc(hash.data(), 16),
                    crc(hash.data() + 16, 16));
-        if(chain) {
-            auto identity=digest(m20::package());
-            swprintf_s(path,L"build/m20/%s-%08x-%08x.img",test?L"test":L"ssd",crc(hash.data(),32),crc(identity.data(),32));
+        if (chain)
+        {
+            auto identity = digest(m20::package());
+            swprintf_s(path, L"build/m20/%s-%08x-%08x.img", test ? L"test" : L"ssd", crc(hash.data(), 32),
+                       crc(identity.data(), 32));
+        }
+        if (services)
+        {
+            auto two = digest(m20::package()), three = digest(m21::package());
+            swprintf_s(path, L"build/m21/%s-%08x-%08x-%08x.img", test ? L"test" : L"ssd", crc(hash.data(), 32),
+                       crc(two.data(), 32), crc(three.data(), 32));
         }
         bool create = GetFileAttributesW(path) == INVALID_FILE_ATTRIBUTES;
         f.open(path, create, true);
@@ -142,9 +163,15 @@ struct SSD
         {
             static_assert(sizeof lab::payload < 512 * (settings - system));
             f.transfer(system, const_cast<BYTE *>(lab::payload), sizeof lab::payload, true);
-            if(chain) {
-                auto bytes=m20::package();
-                f.transfer(m20::slot,bytes.data(),DWORD(bytes.size()),true);
+            if (chain)
+            {
+                auto bytes = m20::package();
+                f.transfer(m20::slot, bytes.data(), DWORD(bytes.size()), true);
+            }
+            if (services)
+            {
+                auto bytes = m21::package();
+                f.transfer(m21::slot, bytes.data(), DWORD(bytes.size()), true);
             }
             f.flush();
         }

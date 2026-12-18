@@ -16,6 +16,9 @@
             asm volatile("pause");
         if (__atomic_load_n(&s->messages[id], __ATOMIC_ACQUIRE) != round)
             Report(0xbad);
+#ifdef XSX_SERVICES
+        probe(v,id);
+#endif
         s->ticks[id] = __builtin_ia32_rdtsc();
         s->completed[id] = round;
         rect(p, x, y + 27, 69, 6, 0x122335);

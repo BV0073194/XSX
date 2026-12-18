@@ -1,13 +1,16 @@
 """Live Milestone 19 WHP frames and measured execution events."""
 from pathlib import Path
 from queue import Queue, Empty
+import sys
 import subprocess
 import threading
 import time
 import tkinter as tk
 
 root = Path(__file__).resolve().parents[1]
-out = root / "build/m19"
+chain = "--chain" in sys.argv
+number = 20 if chain else 19
+out = root / f"build/m{number}"
 out.mkdir(parents=True, exist_ok=True)
 exe = root / "build/candidate/Release/xsx.exe"
 if not exe.exists():
@@ -15,13 +18,14 @@ if not exe.exists():
 bg, card, ink, dim = "#09111b", "#122132", "#f0f6ff", "#a1bbd1"
 green, blue, gold, red = "#50e7bb", "#82c6ff", "#ffc879", "#ff8e89"
 win = tk.Tk()
-win.title("XSX-VM    /    19    /    Execution monitor")
+win.title(f"XSX-VM    /    {number}    /    Execution monitor")
 win.configure(bg=bg, padx=22, pady=16)
 win.resizable(False, False)
 events = Queue(maxsize=16)
 child = frame = last = None
 action = None
 entries = set()
+second = set()
 fields = {}
 
 
@@ -49,29 +53,34 @@ def panel(parent, title):
 
 head = tk.Frame(win, bg=bg)
 head.pack(fill="x", pady=(0, 13))
-label(head, "XSX-VM    /    19", 11, green, bold=True).pack(side="left", padx=(0, 20))
-label(head, "Platform & execution", 19, bold=True).pack(side="left")
+label(head, f"XSX-VM    /    {number}", 11, green, bold=True).pack(side="left", padx=(0, 20))
+label(head, "Authenticated handoff" if chain else "Platform & execution", 19, bold=True).pack(side="left")
 status = label(head, "STARTING", 11, gold, bold=True)
 status.pack(side="right")
 body = tk.Frame(win, bg=bg)
 body.pack()
 left = tk.Frame(body, bg=bg)
 left.pack(side="left", fill="y")
-right = tk.Frame(body, bg=bg, width=405)
+right = tk.Frame(body, bg=bg, width=445 if chain else 405)
 right.pack(side="left", fill="y", padx=(12, 0))
 right.pack_propagate(False)
-guest = panel(left, "01    /    RESEARCH KERNEL      ·      1280 × 720 GUEST FRAMEBUFFER")
+guest = panel(left, "01    /    SECOND STAGE     ·     RESEARCH OS     /     1280 × 720" if chain else "01    /    RESEARCH KERNEL      ·      1280 × 720 GUEST FRAMEBUFFER")
 screen = tk.Canvas(guest, width=640, height=360, bg=bg, highlightthickness=0)
 screen.pack()
 line(guest, "clock", 10)
 trace = panel(left, "02    /    WHP EXECUTION TRACE      ·      ROTATING VP SAMPLE")
 for key in ("rip", "regs", "irq"):
     line(trace, key, 11, mono=True)
-auth = panel(right, "03    /    LAB AUTHENTICATION")
+auth = panel(right, "03    /    SIGNED BOOT CHAIN" if chain else "03    /    LAB AUTHENTICATION")
 line(auth, "auth", 13)
 line(auth, "entry")
 line(auth, "hash", 10, mono=True)
-line(auth, "fault", 10)
+if chain:
+    line(auth, "stage2", 13)
+    line(auth, "entry2")
+    line(auth, "hash2", 10, mono=True)
+else:
+    line(auth, "fault", 10)
 platform = panel(right, "04    /    VIRTUAL HARDWARE")
 for key in ("ram", "acpi", "disk", "io"):
     line(platform, key)
@@ -141,6 +150,7 @@ def launch():
     action = last = None
     screen.delete("all")
     entries.clear()
+    second.clear()
     for key in fields:
         setval(key, "—", dim)
     for button in buttons:
@@ -148,7 +158,7 @@ def launch():
     status.config(text="STARTING", fg=gold)
     message.config(text="Opening signed system volume…", fg=dim)
     try:
-        child = subprocess.Popen([str(exe), "m19-stream"], cwd=root, stdin=subprocess.PIPE,
+        child = subprocess.Popen([str(exe), f"m{number}-stream"], cwd=root, stdin=subprocess.PIPE,
                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                  creationflags=subprocess.CREATE_NO_WINDOW)
     except OSError as error:
@@ -166,7 +176,18 @@ def render(text, rgb):
     name, *v = parts
     if name == "AUTH":
         setval("auth", "Ed25519 chain verified", green)
-    elif name == "FAULT":
+    elif name == "ROOT":
+        setval("auth", f"1   Kernel   ·   Ed25519   {v[0][:10]}", green)
+    elif name == "SECOND":
+        setval("stage2", f"2   Research OS   ·   Ed25519   {v[1][:10]}", green)
+        setval("hash2", "SHA-256  " + v[0][:28] + "…", dim)
+    elif name == "ENTER2":
+        second.add(v[0])
+        setval("entry2", f"{len(second)}/8 entered   ·   RX  0x{v[1]} – 0x{int(v[1],16)+4095:x}", blue)
+    elif name == "OFFLINE":
+        setval("trees", "Recovery drive detached", gold)
+        setval("execution", "Research boot only", dim)
+    elif name == "FAULT" and not chain:
         setval("fault", "2 expected write faults   /   RX and RO", blue)
     elif name == "IMAGE":
         setval("hash", "SSD SHA-256  " + v[0][:24] + "…", dim)
@@ -176,12 +197,15 @@ def render(text, rgb):
         setval("entry", f"{len(entries)}/8 entered  ·  0x{v[1]} → 0x{v[2]}", blue)
     elif name == "BUS":
         setval("acpi", f"ACPI   /   MADT 0x{v[2]}   /   xAPIC")
-        setval("io", f"Lab NVMe queue    ·    {v[0]} reads completed")
+        unit = "interrupt completions" if chain else "reads completed"
+        setval("io", f"Lab NVMe queue    ·    {v[0]} {unit}")
     elif name == "BOOT":
-        setval("disk", f"GPT SSD    /    Boot #{v[0]}    /    {int(v[1])//2**30} GiB NTFS")
+        media = f"{int(v[1])//2**30} GiB NTFS" if int(v[1]) else "SSD only"
+        setval("disk", f"GPT SSD    /    Boot #{v[0]}    /    {media}")
     elif name == "TRACE":
         n, cpu, stub, rip, rsp, rax, cr3, timer, ipi = v
-        setval("rip", f"VP {cpu}    RET 0x{stub}  →  RIP 0x{rip}    /    research .text", green)
+        stage = "stage 2" if chain else "research .text"
+        setval("rip", f"VP {cpu}    RET 0x{stub}  →  RIP 0x{rip}    /    {stage}", green)
         setval("regs", f"RSP 0x{rsp}     RAX 0x{rax}     CR3 0x{cr3}", blue)
         setval("irq", f"Timer {int(timer):,}      IPIs {int(ipi):,}      Round {int(n):,}")
     elif name == "XVD":
@@ -198,7 +222,8 @@ def render(text, rgb):
         frame = tk.PhotoImage(data=b"P6\n1280 720\n255\n" + rgb, format="PPM").subsample(2)
         screen.delete("all")
         screen.create_image(0, 0, image=frame, anchor="nw")
-        setval("trees", f"{matched} / {total} XVD trees matched",
+        if total or done:
+            setval("trees", f"{matched} / {total} XVD trees matched",
                red if failed else green if done and matched == total else gold)
         setval("clock", f"8 synchronized processors     •     Frame {n:,}     •     50% view", dim)
         if not action:
@@ -228,7 +253,7 @@ def poll():
                 buttons[0].config(state="disabled")
                 buttons[1].config(state="normal")
                 if text:
-                    message.config(text="Boot stopped. See build/m19/execution.log", fg=red)
+                    message.config(text=f"Boot stopped. See build/m{number}/execution.log", fg=red)
         else:
             render(text, data)
     if child and not action and last and time.monotonic() - last > 2:

@@ -286,7 +286,18 @@ add_custom_command(OUTPUT m20/signed.inc
  COMMAND "${ldlinux}" --oformat=binary -T "${PROJECT_SOURCE_DIR}/m20/stage.ld" stage.o -o lab-kernel.efi
  COMMAND "${probe_dir}/auth/release/sign.exe"
  WORKING_DIRECTORY "${PROJECT_BINARY_DIR}/m20"
- DEPENDS boot-lab/auth/release/sign.exe m20/stage.cpp m20/stage.ld m20/abi.hpp m17/boot_handoff.hpp m17/drawing.hpp m18/live.hpp m18/rounds.inc m19/guest.hpp m19/device.hpp VERBATIM)
+ DEPENDS boot-lab/auth/release/sign.exe m20/stage.cpp m20/stage.ld m20/abi.hpp m21/launch.hpp m21/abi.hpp m17/boot_handoff.hpp m17/drawing.hpp m18/live.hpp m18/rounds.inc m19/guest.hpp m19/device.hpp VERBATIM)
 target_sources(xsx PRIVATE "${PROJECT_BINARY_DIR}/m20/signed.inc")
 add_test(NAME m20_chain COMMAND xsx m20-test)
 set_tests_properties(m20_chain PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" TIMEOUT 270)
+
+file(MAKE_DIRECTORY "${PROJECT_BINARY_DIR}/m21")
+add_custom_command(OUTPUT m21/signed.inc
+ COMMAND "${assembler}" ${guest_flags} -Os -mno-red-zone -fno-builtin -fno-asynchronous-unwind-tables -c "${PROJECT_SOURCE_DIR}/m21/services.cpp" -o services.o
+ COMMAND "${ldlinux}" --oformat=binary -T "${PROJECT_SOURCE_DIR}/m21/services.ld" services.o -o lab-kernel.efi
+ COMMAND "${probe_dir}/auth/release/sign.exe"
+ WORKING_DIRECTORY "${PROJECT_BINARY_DIR}/m21"
+ DEPENDS boot-lab/auth/release/sign.exe m21/services.cpp m21/services.ld m21/abi.hpp m17/boot_handoff.hpp m17/drawing.hpp m18/live.hpp m18/rounds.inc m19/guest.hpp m19/device.hpp VERBATIM)
+target_sources(xsx PRIVATE "${PROJECT_BINARY_DIR}/m21/signed.inc")
+add_test(NAME m21_chain COMMAND xsx m21-test)
+set_tests_properties(m21_chain PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" TIMEOUT 270)

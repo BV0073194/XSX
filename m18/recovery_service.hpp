@@ -16,9 +16,22 @@ inline void check(bool ok, int)
 {
     require(ok);
 }
+thread_local map<u32, string> labels;
+inline void noteFile(u32 id, u64, const u8 *name, u32 length)
+{
+    string label;
+    for (unsigned j = 0; j < length; j++)
+    {
+        auto c = name[j * 2];
+        label += !name[j * 2 + 1] && c >= 33 && c <= 126 ? char(c) : '_';
+    }
+    labels[id] = label;
+}
+#define XSX_INDEX_NAMES
 #define XSX_ALL_XVD
 #include "../recovery_index.hpp"
 #undef XSX_ALL_XVD
+#undef XSX_INDEX_NAMES
 } // namespace indexer
 struct Recovery
 {
@@ -28,6 +41,14 @@ struct Recovery
         array<BYTE, 32> hash{};
     };
     Measurement core[3]{};
+    struct Item
+    {
+        string name;
+        U64 bytes;
+        unsigned pages, status;
+        array<BYTE, 32> hash;
+    };
+    vector<Item> inventory;
     File media;
     atomic<unsigned> found{}, verified{}, unsupported{}, failed{};
     atomic<bool> done{};
@@ -93,6 +114,8 @@ struct Recovery
                     }
                     require(pos == e.bytes);
                     const auto receipt = image_auth::verify({data.get(), size_t(pos)});
+                    inventory.push_back({indexer::labels.at(unsigned(e.ref)), e.bytes, receipt.pages,
+                                         receipt.treeStatus, receipt.digest});
                     if (receipt.intact())
                     {
                         if (e.kind >= 2 && e.kind <= 4)

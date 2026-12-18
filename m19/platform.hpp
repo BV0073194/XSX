@@ -73,12 +73,15 @@ inline void configure(Platform &p)
     auto gdt = reinterpret_cast<U64 *>(vm.ram + 0x6000);
     gdt[1] = 0x00af9b000000ffffULL;
     gdt[2] = 0x00cf93000000ffffULL;
-    // Timer, IPI and storage interrupt gates. Atomic count, local APIC EOI, iretq.
-    for (unsigned v = 0; v < 3; v++)
+    // Timer, IPI, storage and clock interrupt gates. Atomic count, local APIC EOI, iretq.
+    for (unsigned v = 0; v < 4; v++)
     {
         gdt[0x500 / 8 + 2 * v] = 0x00008e0000088100ULL + 32 * v;
-        BYTE isr[] = {0xf0, 0xff, 0x04, 0x25, BYTE(v==2?12:4*v), 0x20, 0x07, 0, 0xc7, 0x04, 0x25,
-                      0xb0, 0xb0, 0,    0,    0,           0,    0,    0, 0x48, 0xcf};
+        BYTE isr[] = {0xf0, 0xff, 0x04, 0x25, BYTE(v >= 2 ? 4 * (v + 1) : 4 * v),
+                      0x20, 0x07, 0,    0xc7, 0x04,
+                      0x25, 0xb0, 0xb0, 0,    0,
+                      0,    0,    0,    0,    0x48,
+                      0xcf};
         memcpy(vm.ram + 0x5100 + 32 * v, isr, sizeof isr);
     }
     for (unsigned i = 0; i < 8; i++)
@@ -109,32 +112,50 @@ inline void stepEntry(Platform &p, unsigned i, unsigned entry)
     printf("ENTRY %u %x %llx\n", i, entry, x.VpContext.Rip);
 }
 // One preconfigured I/O queue. The lab transport uses a Report doorbell.
-inline void device(Platform &p, m18::SSD &ssd, unsigned request, unsigned index)
+inline void device(Platform &p, m18::SSD &ssd, unsigned request, unsigned index, bool services = false)
 {
     auto dst = p.vm.ram + completion;
     if (request == pci)
     {
-        unsigned config[] = {0x00191234, 0x00000006, 0x01080201,0,p.h.nvme==2?m20::regs:0};
+        unsigned config[] = {0x00191234, 0x00000006, 0x01080201, 0, p.h.nvme == 2 ? m20::regs : 0};
         memcpy(dst + 128, config, sizeof config);
         return;
     }
-    require(request == ring && index < (p.h.nvme==2 ? 4+m20::sectors : 4));
+    require(request == ring && index < (services ? 24 : (p.h.nvme == 2 ? 4 + m20::sectors : 4)));
     Command cmd{};
-    memcpy(&cmd, p.vm.ram + queue + index * sizeof cmd, sizeof cmd);
+    memcpy(&cmd, p.vm.ram + queue + (index % 16) * sizeof cmd, sizeof cmd);
     require(cmd.op == ((index << 16) | 2) && cmd.ns == 1 && cmd.prp == m18::buffer && !cmd.second && !cmd.count &&
             !cmd.metadata && !cmd.reserved && !cmd.control && !cmd.ref && !cmd.tag);
-    if(index>=4) require(cmd.lba==m20::slot+index-4);
+    if (index == 23)
+        require(services && cmd.lba == 1);
+    else if (index >= 13)
+        require(services && cmd.lba == (index == 13 ? 2 : m21::slot + index - 14));
+    else if (index >= 4)
+        require(cmd.lba == m20::slot + index - 4);
     ssd.f.transfer(cmd.lba, p.vm.ram + m18::buffer, 512);
-    Completion c{0, 0, static_cast<unsigned short>(index + 1), 1, static_cast<unsigned short>(index), 1};
-    memcpy(dst + index * sizeof c, &c, sizeof c);
-    if(p.h.nvme==2) {
+    Completion c{0,
+                 0,
+                 static_cast<unsigned short>((index + 1) % 16),
+                 1,
+                 static_cast<unsigned short>(index),
+                 static_cast<unsigned short>(index < 16)};
+    memcpy(dst + (index % 16) * sizeof c, &c, sizeof c);
+    if (p.h.nvme == 2)
+    {
         WHV_INTERRUPT_CONTROL signal{};
-        signal.Vector=66;
-        signal.Destination=p.h.cpu[0].apic;
-        check(WHvRequestInterrupt(p.vm.h,&signal,sizeof signal));
+        signal.Vector = 66;
+        signal.Destination = p.h.cpu[0].apic;
+        if (index == 23)
+        {
+            auto msg = reinterpret_cast<unsigned *>(p.vm.ram + m20::regs + 0x800);
+            require(msg[0] == 0xfee00000 && !msg[1] && msg[2] == 66 && !msg[3]);
+            signal.Vector = msg[2];
+            signal.Destination = (msg[0] >> 12) & 255;
+        }
+        check(WHvRequestInterrupt(p.vm.h, &signal, sizeof signal));
     }
 }
-inline void sample(Platform &p, unsigned round, unsigned index)
+inline void sample(Platform &p, unsigned round, unsigned index, bool services = false)
 {
     auto counts = reinterpret_cast<unsigned *>(p.vm.ram + irq);
     require(counts[0] == round && counts[1] == round * 7);
@@ -142,12 +163,12 @@ inline void sample(Platform &p, unsigned round, unsigned index)
     WHV_REGISTER_VALUE v[4]{};
     check(WHvGetVirtualProcessorRegisters(p.vm.h, index, regs, 4, v));
     auto sp = v[1].Reg64;
-    auto bottom=p.h.nvme==2?m20::stacks:stack;
+    auto bottom = services ? m21::stacks : p.h.nvme == 2 ? m20::stacks : stack;
     require(sp >= bottom + index * page && sp <= bottom + (index + 1) * page - 8 && v[0].Reg64 == 0x8004);
     U64 target{};
     memcpy(&target, p.vm.ram + sp, 8);
-    auto start=p.h.nvme==2?m20::entry:base+page;
-    require(target>=start && target<start+page);
+    auto start = services ? m21::entry : p.h.nvme == 2 ? m20::entry : base + page;
+    require(target >= start && target < start + page);
     WHV_REGISTER_NAME flags = WHvX64RegisterRflags;
     WHV_REGISTER_VALUE f{};
     check(WHvGetVirtualProcessorRegisters(p.vm.h, index, &flags, 1, &f));

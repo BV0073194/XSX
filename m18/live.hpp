@@ -10,6 +10,7 @@ struct Live
     unsigned long long ticks[8];
     unsigned discovered, verified, online;
     unsigned long long approval, capacity;
+    unsigned services;
 };
 static_assert(sizeof(Live) <= 4096);
 } // namespace m18

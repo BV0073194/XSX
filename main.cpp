@@ -298,6 +298,12 @@ try
         return milestone(mode);
     if (mode == "diagnostics")
         return testHypervisorDiagnostics();
+    if ((mode=="m21-stream" || mode=="m21-test") && argc<=3) {
+        wstring_view size=argc==3?argv[2]:L"4";
+        unsigned gib=size==L"4"?4:size==L"8"?8:size==L"16"?16:0;
+        if(!gib) return 2;
+        return m18::start(mode=="m21-test",true,true,gib);
+    }
     if (mode=="m20-stream" && argc==2) return m18::start(false,true,true);
     if (mode=="m20-test" && argc==2) return m18::start(true,true,true);
     if (mode=="m19-stream" && argc==2) return m18::start(false,true);

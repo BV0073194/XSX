@@ -21,7 +21,7 @@ struct Platform
     }
     void setup(const Image &image, const Volume &volume, size_t memory = 0x70000)
     {
-        vm.init(8, true, false, (1ull << 14) | (memory>0x80000 ? 2ull : 0ull), memory);
+        vm.init(8, true, false, (1ull << 14) | (memory > 0x80000 ? 2ull : 0ull), memory);
         h.magic = magic;
         h.version = version;
         h.bytes = sizeof h;
@@ -90,6 +90,19 @@ struct Platform
             check(WHvRunVirtualProcessor(vm.h, i, &x, sizeof x));
         else
             x = vm.step(i);
+        return acceptReport(i,x);
+    }
+    unsigned acceptReport(unsigned i,const WHV_RUN_VP_EXIT_CONTEXT &x)
+    {
+        if (x.ExitReason != WHvRunVpExitReasonX64IoPortAccess)
+        {
+            fprintf(stderr, "STOP VP %u exit %x RIP %llx exception %u address %llx\n", i, unsigned(x.ExitReason),
+                    x.VpContext.Rip,
+                    x.ExitReason == WHvRunVpExitReasonException ? unsigned(x.VpException.ExceptionType) : 0u,
+                    x.ExitReason == WHvRunVpExitReasonException      ? x.VpException.ExceptionParameter
+                    : x.ExitReason == WHvRunVpExitReasonMemoryAccess ? x.MemoryAccess.Gpa
+                                                                     : 0ull);
+        }
         require(x.ExitReason == WHvRunVpExitReasonX64IoPortAccess && x.IoPortAccess.AccessInfo.IsWrite &&
                 x.IoPortAccess.AccessInfo.AccessSize == 4 && x.IoPortAccess.PortNumber == 0xe9 &&
                 x.VpContext.Rip == 0x8002);
