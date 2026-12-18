@@ -64,3 +64,6 @@ checks all 46 trees. Eight guest VPs rendezvous via atomics on persistent
 threads. 11 focused tests passed, including m18_cold_boot (counter 1 to 2).
 Monitor screenshot build/m18/live.png, log build/m18/live.log. Restart via
 run-m18.cmd after shutdown. Disk is image-specific. No Xbox trust or execution.
+
+## Review of 0420e42 before M19
+Release build failed at image_auth.hpp:65 and xvd_access.hpp:45. xbox-boot hardcodes Provisioned and logs entry without checking an image or transferring control. M18 still enters the lab kernel. Recommended M19 evidence-based handoff diagnostics and negative tests. Review only, no boot source changes.
