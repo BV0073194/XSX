@@ -70,3 +70,6 @@ Release build failed at image_auth.hpp:65 and xvd_access.hpp:45. xbox-boot hardc
 
 ## Milestone 19
 Checked a14abf2 before editing. Removed unconditional provisioning, placeholder key extraction and simulated entry claims. Fixed the Release build and measured entry and rotating RET samples via WHP #DB. M19 adds ACPI topology, 16 MiB, guest timer and broadcast IPI, a lab NVMe read queue and guest-expanded framebuffer. 13 focused tests passed. Separate xbox-boot returned 10 after read-only staging. Launched m19/monitor.py and verified build/m19/live.png and execution.log. All 46 XVD trees and three pinned digests matched. No Xbox publisher authentication or Xbox execution. No publish.
+
+## Milestone 20
+Reviewed d4b487f and then 12bc6e1 on request. Preserved BCrypt flow with cleanup on errors. Verified two signed research stages in one WHP partition, seven parked APs, eight entries at 0x100000, distinct stacks and live return samples at 0x1004e2. Host performs Ed25519 verification on a snapshot read by the guest. 14 focused tests passed including tamper, key substitution, detached recovery and two cold boots. run-m20.cmd opens m19/monitor.py --chain. Live screenshot and execution.log under build/m20. All 46 trees and three pins matched. Decision 10, Xbox execution withheld. No publishing or commits by Codex.

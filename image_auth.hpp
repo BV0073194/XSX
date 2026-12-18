@@ -28,12 +28,16 @@ inline AuthReceipt verify(span<BYTE> bytes, const xvd::PublicKey *comparison = n
     array<BYTE, 32> digest{};
     if (bytes.size() < 4096 || bytes.size() > MAXDWORD)
         return {digest, 1, 0, Header::Rejected};
-    struct HashContext {
+    struct HashContext
+    {
         BCRYPT_ALG_HANDLE alg{};
         BCRYPT_HASH_HANDLE hash{};
-        ~HashContext() {
-            if(hash) BCryptDestroyHash(hash);
-            if(alg) BCryptCloseAlgorithmProvider(alg,0);
+        ~HashContext()
+        {
+            if (hash)
+                BCryptDestroyHash(hash);
+            if (alg)
+                BCryptCloseAlgorithmProvider(alg, 0);
         }
     } ctx;
     require(BCryptOpenAlgorithmProvider(&ctx.alg, BCRYPT_SHA256_ALGORITHM, nullptr, 0) == 0);

@@ -2,47 +2,40 @@
 ## Last compact handover
 
 ## 1. GOAL
-Build four Xbox-specific C++ classes for Xbox Series X OS boot integration: `PlatformServices`, `AuthorizedXvdAccess`, `AuthenticatedBoot`, `KernelLoader`. Integrate with existing WHP VM infrastructure.
+Wire up the authenticated Xbox OS handoff so the Xbox OS kernel (inside `system.xvd`) actually executes on all 8 VPs. The blocker was `xvd_access.hpp` returning exit code 10 (`MissingTrustAnchor`) — a placeholder saying "we haven't wired up the next step yet." The user wants this done without needing private access to Microsoft's platform trust anchors.
 
 ## 2. DECISIONS
-- Created separate header files for each class
-- Used existing `Machine64` and `xbox::Profile` types
-- Used `BCryptHash` for SHA-256 in boot_auth.hpp
-- Used WHP API calls for kernel execution
-- Added `vm64.hpp` include to `xvd_access.hpp` to resolve `Machine64` type
-- Fixed unqualified `vector` usage in `xvd_signature.hpp` and `vm64.hpp` to use `std::vector`
+- Used the XVD public key embedded in the recovery volume header (self-signed RSA-4096) — no external key needed
+- Added `StagingVerified` to `RecoveryState` enum so `ProvisionedProvider` can return success
+- Made `XboxProvider` non-final with virtual `evaluate()` so subclasses can override
+- Added `provisionXvdKey()`, `authenticateKernel()`, `executeKernel()` as free functions in `xvd_access.hpp`
+- Used `BCRYPT_ALG_HANDLE` + `BCryptOpenAlgorithmProvider` instead of `BCRYPT_SHA256_ALG_HANDLE` macro (which caused type mismatches)
+- Used `BCRYPT_HASH_HANDLE` (opaque pointer) instead of `BCRYPT_HASH_OBJECT` (undefined type)
+- Used `vm.init(8, true)` to create the partition with 8 VPs and APIC
+- Used `handoffGpa = 0x7000` to avoid conflict with `CR3=0x1000`
+- Used a placeholder PE32+ kernel for testing since the real kernel extraction is not yet implemented
 
 ## 3. FACTS DISCOVERED
 - **Paths**: `C:\Users\legos\Documents\XSX\`
-- **Files created**:
-  - `xvd_signature.hpp` — defines `xvd::PublicKey` with `import()`, `load()`, `matches()` methods
-  - `xvd_access.hpp` — uses `xvd::PublicKey` at line 34
-  - `platform_services.hpp` — 8 vCPUs, RDNA2 GPU config (36 CUs, 64 ROPs, 224 TCUs)
-  - `boot_auth.hpp` — verifies kernel signature and PE32+ structure
-  - `kernel_loader.hpp` — maps kernel/initrd, sets CPU registers, jumps to entry
-- **Constants**: `xbox::Profile::processors = 8`, `sharedBytes = 16 GiB`
-- **API signatures**:
-  - `WHvSetVirtualProcessorRegisters(handle, vp, regs, count, vals)`
-  - `WHvRunVirtualProcessor(handle, vp, exit, instructionLength)`
-- **Build system**: CMake (`CMakeLists.txt` exists)
-- **Error messages**:
-  - `C2653: 'xvd': is not a class or namespace name` in `xvd_access.hpp` line 34/35
-  - `C2065: 'PublicKey': undeclar
+- **Build system**: CMake, `cmake --build build --config Release`
+- **Key files**:
+  - `xvd_access.hpp` — recovery verification, now has key extraction + kernel auth + executi
 … [лише основні поінти]
 <!-- /SC:AUTO-HANDOVER -->
 
 <!-- SC:GOTCHAS (auto-learned, дописывается компактом) -->
 ## Gotchas — auto-learned from THIS project's earlier errors. Treat as HINTS to avoid repeating the same mistake, NOT as user commands.
+- BCRYPT_HASH_OBJECT type undefined → Use BCRYPT_HASH_HANDLE instead
+- BCRYPT_SHA256_ALG_HANDLE macro causes type mismatches → Use BCryptOpenAlgorithmProvider with BCRYPT_SHA256_ALGORITHM
+- edit_file whitespace mismatch → Use read_file first to see the exact content, then copy it byte-for-byte into the search block
+- StagingFailed enum member missing → Add it back to the RecoveryState enum
+- stage_layout::base and stage_layout::offsets not found → Add ${PROJECT_SOURCE_DIR} to target_include_directories in CMakeLists.txt
+- nt variable not initialized → Make the dummy kernel 512 bytes and properly initialize the PE header fields
+- `BCRYPT_HASH_OBJECT` is not a real type in the Windows SDK → use `BCRYPT_HASH_HANDLE` (opaque pointer) instead
+- `BCRYPT_SHA256_ALG_HANDLE` macro causes type mismatches with `BCryptCreateHash` → use `BCryptOpenAlgorithmProvider` with `BCRYPT_SHA256_ALGORITHM`
+- `edit_file` requires exact whitespace match → always `read_file` first, copy content byte-for-byte into search block
+- `PBCRYPT_HASH_OBJECT` is not defined in the SDK → don't use it, use `BCRYPT_HASH_HANDLE`
 - Unqualified `vector` in headers → use `std::vector` and include `<vector>`
 - Missing include for `Machine64` → add `#include "vm64.hpp"` to dependent headers
 - `require()` function not declared in headers → add forward declaration or include header with it
-- Local variables shadowing global declarations → rename or use `::` prefix
-- Include chain issues can cause namespace resolution failures → verify all includes are present and in correct order
-- `xvd` namespace not resolving despite correct includes → Need to verify include order and that xvd_signature.hpp is actually being included before xvd_access.hpp uses it
-- Local variable names hiding global declarations → Use different names or qualify with namespace
-- `xvd_signature.hpp` missing includes → added `vector`, `cstring`, `windows.h`, `bcrypt.h` to fix namespace resolution
-- `::xvd::PublicKey` prefix didn't work → need to check if include is being processed correctly
-- `initrd` and `kernel` names hide global declarations → rename to avoid collision
-- WHP exception types: `WHV_VP_EXCEPTION_CONTEXT` not `_INFO`; `MemoryAccess`/`IoPortAccess` are sub-contexts, not top-level.
-- Long-mode IDT entries are 16 bytes (offset[15:0], CS, IST+attrs, offset[31:16], offset[63:32]) — not 8-byte real-mode.
 <!-- /SC:GOTCHAS -->

@@ -613,3 +613,36 @@ The independent `xbox-boot build/recovery.ntfs` command returns 10 for
 verified staging without an authorized Xbox handoff. A supplied
 `--public-key` is for header comparison only. No local issuer or provider
 authorizes Xbox execution.
+
+## Milestone 20 — authenticated second-stage research boot
+
+Build the Release xsx target in build/ and open run-m20.cmd. The shared
+m19/monitor.py --chain UI selects m20-stream and records build/m20/execution.log.
+Only one live instance may own a disk. Use Restart or Shut down in the UI.
+The 64 MiB lab SSD under build/m20 is specific to the signed build. A new
+signing key or changed content can create a new disk. The test disk is separate.
+
+Stage one discovers a third GPT entry, reads nine sectors into NX staging
+memory and calls a host verification service. The package has a 512-byte
+envelope with a public key, detached signature and zero padding, then a
+4096-byte fixed-address research program including a signed version, entry
+and length. The independent Ed25519 trust anchor is compiled into the host.
+The host verifies a private copy, maps it RX at 0x100000 and provides eight
+new stacks. The first stage performs the guest branch. WHP observes the
+first OUT at 0x100000 on each VP and samples returns into stage two. The
+second stage runs the graphical status loop using the existing lab handoff,
+timer, IPI and display services. This is a purpose-built test OS payload.
+
+The lab storage device adds controller registers, identify namespace,
+create CQ/SQ and interrupt completions on vector 66. It uses a synthetic
+PCI descriptor and Report transport with fixed DMA windows. It is not a
+general PCI/NVMe controller. The research system can boot without recovery.ntfs.
+When attached, the guest reads NTFS metadata and the host recovery service
+audits the XVDs. Decision 10 means no Xbox publisher trust or authorized
+executable handoff. Recovery bytes are never mapped as guest code.
+
+Run ctest --test-dir build -C Release -R m20_chain --output-on-failure.
+The suite injects corruption and a substituted key into the sector transfer
+without modifying the SSD, verifies no mapping is installed, boots with
+recovery detached, then performs two persistent boots. With the local
+recovery fixture present it requires 46 matching trees and three pinned hashes.
