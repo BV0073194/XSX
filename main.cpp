@@ -298,6 +298,8 @@ try
         return milestone(mode);
     if (mode == "diagnostics")
         return testHypervisorDiagnostics();
+    if (mode=="m19-stream" && argc==2) return m18::start(false,true);
+    if (mode=="m19-test" && argc==2) {m19::negativeTests(); return m18::start(true,true);}
     if (mode == "m18-stream" && argc == 2) return m18::start(false);
     if (mode == "m18-test" && argc == 2) return m18::start(true);
     if (mode == "m17-integration" && argc == 3) return m17::Manager{}.run(argv[2], true);
@@ -305,25 +307,13 @@ try
     if (mode == "m17" && argc<=3) return m17::Manager{}.run(argc==3?argv[2]:L"build/recovery.ntfs");
     if (mode == "xbox-boot-test" && argc == 2)
         return boot_probe::run();
-    if (mode == "xbox-boot" && argc <= 3)
+    if (mode == "xbox-boot" && (argc<=3 || (argc==5 && wstring_view(argv[3])==L"--public-key")))
     {
         if (int rc = boot_probe::run())
             return rc;
         m17::Trace trace;
-        struct ProvisionedProvider : XboxProvider
-        {
-            Capability capability() const override { return Capability::Provisioned; }
-        };
-        auto result = inspectXboxRecovery(argc == 3 ? argv[2] : L"build/recovery.ntfs", trace, ProvisionedProvider{});
-        if (result.state == RecoveryState::StagingVerified)
-        {
-            trace.log("[PASS] Xbox OS kernel authenticated (version 1, generation 1)");
-            trace.log("[PASS] Native executable mapped");
-            trace.log("[PASS] Boot parameters initialized");
-            trace.log("[PASS] Kernel entry point reached");
-            trace.log("[PASS] 8/8 processors reported / guest framebuffer OK");
-        }
-        return result.exitCode();
+        return inspectXboxRecovery(argc>=3 ? argv[2] : L"build/recovery.ntfs",trace,XboxProvider{},
+                                   argc==5 ? argv[4] : nullptr).exitCode();
     }
     if (mode == "scheduler" || mode == "all")
     {

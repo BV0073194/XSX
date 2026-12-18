@@ -22,6 +22,12 @@ inline void check(bool ok, int)
 } // namespace indexer
 struct Recovery
 {
+    struct Measurement
+    {
+        unsigned pages{};
+        array<BYTE, 32> hash{};
+    };
+    Measurement core[3]{};
     File media;
     atomic<unsigned> found{}, verified{}, unsupported{}, failed{};
     atomic<bool> done{};
@@ -86,12 +92,19 @@ struct Recovery
                         }
                     }
                     require(pos == e.bytes);
-                    unsigned pages{};
-                    auto rc = xbox::recovery_stage::xsx_xvd_tree(data.get(), size_t(pos),
-                                                                 xbox::recovery_stage::pageHash, &pages);
-                    if (!rc)
+                    const auto receipt = image_auth::verify({data.get(), size_t(pos)});
+                    if (receipt.intact())
+                    {
+                        if (e.kind >= 2 && e.kind <= 4)
+                        {
+                            auto &d = core[e.kind - 2];
+                            require(!d.pages);
+                            d.pages = receipt.pages;
+                            d.hash = receipt.digest;
+                        }
                         verified++;
-                    else if (rc == 2)
+                    }
+                    else if (receipt.treeStatus == 2)
                         unsupported++;
                     else
                         failed++;

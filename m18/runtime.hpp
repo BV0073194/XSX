@@ -4,6 +4,7 @@
 #include "live.hpp"
 #include "persistent_disk.hpp"
 #include "recovery_service.hpp"
+#include "../m19/platform.hpp"
 namespace m18
 {
 struct Runtime
@@ -13,7 +14,8 @@ struct Runtime
     Manager manager;
     SSD ssd;
     Live *live{};
-    explicit Runtime(bool test) : ssd(test)
+    bool extended;
+    explicit Runtime(bool test, bool trace) : ssd(test), extended(trace)
     {
     }
     U64 boot()
@@ -25,7 +27,16 @@ struct Runtime
         puts("AUTH Ed25519 chain and PE verified from SSD");
         recovery.media.open(L"build/recovery.ntfs");
         require(recovery.media.sectors > 2);
-        p.setup(*image, manager.volume, 0x80000);
+        p.setup(*image, manager.volume, extended ? 16u << 20 : 0x80000);
+        if (extended)
+        {
+            m19::configure(p);
+            p.testWrite(image->entry);
+            p.testWrite(disk);
+            puts("FAULT Expected write faults on RX text and read-only volume");
+            printf("IMAGE %s %zu %x %x\n", m19::hexDigest(digest(file)).c_str(), p.vm.ram_size, base + page,
+                   base + 2 * page);
+        }
         p.region(shared, 4096, 3);
         p.region(buffer, 4096, 1);
         p.h.reserved = shared;
@@ -33,12 +44,28 @@ struct Runtime
         live = reinterpret_cast<Live *>(p.vm.ram + shared);
         live->sectors = recovery.media.sectors;
         for (unsigned i = 0; i < 8; i++)
+        {
             p.enter(i, image->entry, abi);
+            if (extended)
+                m19::stepEntry(p, i, image->entry);
+        }
+        if (extended)
+        {
+            require(p.report(0) == m19::pci);
+            m19::device(p, ssd, m19::pci, 0);
+        }
+        unsigned head = 0;
         constexpr unsigned sequence[] = {ssdRead,      ssdRead,      ssdRead, ssdRead, commit,
                                          recoveryRead, recoveryRead, scan,    ready};
         for (auto expected : sequence)
         {
             auto request = p.report(0);
+            if (extended && expected == ssdRead)
+            {
+                require(request == m19::ring);
+                m19::device(p, ssd, request, head++);
+                continue;
+            }
             require(request == expected);
             if (request == ssdRead || request == recoveryRead)
             {
@@ -53,6 +80,8 @@ struct Runtime
             if (request == scan)
                 recovery.start();
         }
+        if (extended)
+            printf("BUS %u %llx %llx %llx\n", head, p.h.acpi, p.h.madt, p.h.apic);
         printf("BOOT %llu %llu\n", live->boots, live->sectors * 512);
         puts("MEDIA Guest checked GPT, signed volume, NTFS boot sector and MFT in one WHP partition");
         fflush(stdout);
@@ -94,6 +123,7 @@ struct Runtime
                 });
             U64 ticks[8]{};
             auto start = GetTickCount64();
+            bool audited = false;
             for (unsigned round = 1; round < UINT_MAX; round++)
             {
                 live->discovered = recovery.found.load();
@@ -120,12 +150,23 @@ struct Runtime
                             logs[i].magic == magic && logs[i].apic == p.h.cpu[i].apic && logs[i].version == version);
                     ticks[i] = live->ticks[i];
                 }
+                if (extended)
+                {
+                    m19::sample(p, round, (round - 1) % 8);
+                    if (!audited && recovery.done.load())
+                    {
+                        auto valid = m19::audit(recovery);
+                        if (test)
+                            require(valid);
+                        audited = true;
+                    }
+                }
                 if (round == 1)
                     puts("SMP 8 WHP workers / 8 guest rendezvous participants / mailbox ring OK");
                 if (test)
                 {
                     require(GetTickCount64() - start < 120000);
-                    if (round >= 8 && recovery.done)
+                    if (round >= 8 && recovery.done && (!extended || audited))
                         break;
                 }
                 else
@@ -137,7 +178,8 @@ struct Runtime
                         break;
                     printf("FRAME %u %u %u %u %u %u\n", round, live->discovered, live->verified,
                            recovery.unsupported.load(), recovery.failed.load(), unsigned(recovery.done.load()));
-                    require(fwrite(p.vm.ram + screen, 3, width * height, stdout) == width * height);
+                    auto pixels = extended ? m19::w * m19::h : width * height;
+                    require(fwrite(p.vm.ram + (extended ? m19::framebuffer : screen), 3, pixels, stdout) == pixels);
                     require(fflush(stdout) == 0);
                 }
                 Sleep(test ? 50 : 90);
@@ -155,7 +197,7 @@ struct Runtime
             require(recovery.found == 46 && recovery.verified + recovery.unsupported == 46 && !recovery.failed);
     }
 };
-inline int start(bool test)
+inline int start(bool test, bool extended = false)
 {
     if (!test)
         require(_setmode(_fileno(stdout), _O_BINARY) != -1 &&
@@ -163,7 +205,7 @@ inline int start(bool test)
     U64 previous{};
     for (int i = 0; i < (test ? 2 : 1); i++)
     {
-        Runtime vm(test);
+        Runtime vm(test, extended);
         auto boots = vm.boot();
         require(!previous || boots == previous + 1);
         previous = boots;

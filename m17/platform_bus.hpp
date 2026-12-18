@@ -21,7 +21,7 @@ struct Platform
     }
     void setup(const Image &image, const Volume &volume, size_t memory = 0x70000)
     {
-        vm.init(8, true, false, 1ull << 14, memory);
+        vm.init(8, true, false, (1ull << 14) | (memory>0x80000 ? 2ull : 0ull), memory);
         h.magic = magic;
         h.version = version;
         h.bytes = sizeof h;

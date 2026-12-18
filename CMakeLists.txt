@@ -262,7 +262,7 @@ add_custom_command(OUTPUT m17/signed.inc
  COMMAND "${efi_linker}" /subsystem:native /entry:start /nodefaultlib /machine:x64 /dynamicbase /timestamp:0 /out:lab-kernel.efi kernel.obj lab.lib
  COMMAND "${probe_dir}/auth/release/sign.exe" m17
  WORKING_DIRECTORY "${PROJECT_BINARY_DIR}/m17"
- DEPENDS boot-lab/signed.inc boot-lab/auth/release/sign.exe "${m17}/lab.def" "${m17}/kernel.cpp" "${m17}/boot_handoff.hpp" m18/live.hpp m18/resident.hpp VERBATIM)
+ DEPENDS boot-lab/signed.inc boot-lab/auth/release/sign.exe "${m17}/lab.def" "${m17}/kernel.cpp" "${m17}/boot_handoff.hpp" m18/live.hpp m18/resident.hpp m19/guest.hpp m19/device.hpp VERBATIM)
 target_sources(xsx PRIVATE "${PROJECT_BINARY_DIR}/m17/signed.inc")
 add_test(NAME m17 COMMAND xsx m17-test)
 if(EXISTS "${PROJECT_BINARY_DIR}/recovery.ntfs")
@@ -272,4 +272,10 @@ file(MAKE_DIRECTORY "${PROJECT_BINARY_DIR}/m18")
 if(EXISTS "${PROJECT_BINARY_DIR}/recovery.ntfs")
  add_test(NAME m18_cold_boot COMMAND xsx m18-test)
  set_tests_properties(m18_cold_boot PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" TIMEOUT 270)
+endif()
+file(MAKE_DIRECTORY "${PROJECT_BINARY_DIR}/m19")
+if(EXISTS "${PROJECT_BINARY_DIR}/recovery.ntfs")
+ add_test(NAME m19_platform COMMAND xsx m19-test)
+ set_tests_properties(m19_platform PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" TIMEOUT 270 RESOURCE_LOCK lab_ssd)
+ set_tests_properties(m18_cold_boot PROPERTIES RESOURCE_LOCK lab_ssd)
 endif()

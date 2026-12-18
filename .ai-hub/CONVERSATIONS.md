@@ -67,3 +67,6 @@ run-m18.cmd after shutdown. Disk is image-specific. No Xbox trust or execution.
 
 ## Review of 0420e42 before M19
 Release build failed at image_auth.hpp:65 and xvd_access.hpp:45. xbox-boot hardcodes Provisioned and logs entry without checking an image or transferring control. M18 still enters the lab kernel. Recommended M19 evidence-based handoff diagnostics and negative tests. Review only, no boot source changes.
+
+## Milestone 19
+Checked a14abf2 before editing. Removed unconditional provisioning, placeholder key extraction and simulated entry claims. Fixed the Release build and measured entry and rotating RET samples via WHP #DB. M19 adds ACPI topology, 16 MiB, guest timer and broadcast IPI, a lab NVMe read queue and guest-expanded framebuffer. 13 focused tests passed. Separate xbox-boot returned 10 after read-only staging. Launched m19/monitor.py and verified build/m19/live.png and execution.log. All 46 XVD trees and three pinned digests matched. No Xbox publisher authentication or Xbox execution. No publish.

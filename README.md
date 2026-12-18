@@ -576,3 +576,40 @@ delivery. The live log in build/m18/live.log samples every 50th frame.
 Run `ctest --test-dir build -C Release -R m18_cold_boot --output-on-failure`
 for two cold boots on a separate test disk. The test checks the persistent
 counter, rendezvous, and the 46-file recovery fixture.
+
+## Milestone 19 — platform and execution monitor
+
+Build with `cmake --build build --config Release --target xsx` and launch
+`run-m19.cmd`. Windows Hypervisor Platform, Python with Tk, and the local
+build/recovery.ntfs fixture are required. The monitor prefers the Release
+candidate when present. The signed kernel changed, so the image-specific
+Milestone 18 disk installer creates a new 64 MiB disk. The older disk remains
+on disk. Only one live monitor can own the same disk at a time.
+
+The dashboard receives binary RGB frames and trace events over the
+m19-stream pipe. build/m19/execution.log contains the signed system volume
+digest, per-VP entry evidence, periodic register samples, and the three
+core XVD digests. The display renders a guest-expanded 1280 × 720 framebuffer
+at half size. The guest uses the existing 320 × 144 drawing grid.
+
+The WHP profile allocates 16 MiB and provides RSDP, XSDT and MADT topology
+tables. Eight workers rendezvous in the guest. Each round uses a local timer
+on VP 0 and a broadcast IPI to the other seven VPs. The host checks the
+interrupt totals and paces frame submission. The storage experiment uses
+a synthetic PCI class descriptor and one preconfigured NVMe-format queue
+for four sector reads. Its doorbell uses the lab Report call. It lacks a
+general PCI bus, NVMe admin queue, MMIO controller and standard driver support.
+Settings writes still use the constrained boot-counter service.
+
+WHP single-steps the first instruction on each VP. Each frame samples one
+VP in rotation by stepping the return from the Report stub and checking its
+destination in the research RX page. Repeated RIP values are expected at
+this fixed observation point. This is sampled tracing, not a full instruction log.
+
+Run `ctest --test-dir build -C Release -R m19_platform --output-on-failure`
+for negative checks and two boots on the separate test SSD. The M19 test
+requires all 46 trees, the three OSU1 pins and a withheld Xbox decision.
+The independent `xbox-boot build/recovery.ntfs` command returns 10 for
+verified staging without an authorized Xbox handoff. A supplied
+`--public-key` is for header comparison only. No local issuer or provider
+authorizes Xbox execution.

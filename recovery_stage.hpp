@@ -9,6 +9,10 @@ inline int pageHash(const BYTE *page, BYTE *out)
     return BCryptHash(BCRYPT_SHA256_ALG_HANDLE, nullptr, 0, const_cast<BYTE *>(page), 4096, out, 32) == 0;
 }
 extern "C" unsigned xsx_sealed_range(UINT64, UINT64, UINT64, UINT64);
+inline constexpr const char *names[] = {"updater.xvd", "ScarlettHost.xvd", "system.xvd"};
+inline constexpr const char *pinnedHashes[] = {"ed3ba690dd80da8c690efa6f09279bcb6f61212c36eb6e59498bd94a141a4d4f",
+                                                "4b7339290858ab0bf9fefa7e708c6dbb43ec2526d37f7575109a561d28e922b2",
+                                                "44e5dbdc2c32323a02c48ebf171eba6fa03fc52529b90af1e7b5dd7c63c3985b"};
 struct Payload
 {
     UINT64 bytes, record, extents;
@@ -191,11 +195,7 @@ inline int run(HANDLE file, UINT64 length, const wchar_t *publicKey)
             }
             const auto files = seal(vm, disk, memory.ram);
             array<unsigned, stage_layout::count> pageCounts{};
-            constexpr const char *names[] = {"updater.xvd", "ScarlettHost.xvd", "system.xvd"};
-            constexpr const char *expected[] = {"ed3ba690dd80da8c690efa6f09279bcb6f61212c36eb6e59498bd94a141a4d4f",
-                                                "4b7339290858ab0bf9fefa7e708c6dbb43ec2526d37f7575109a561d28e922b2",
-                                                "44e5dbdc2c32323a02c48ebf171eba6fa03fc52529b90af1e7b5dd7c63c3985b"};
-            static_assert(size(names) == stage_layout::count && size(expected) == stage_layout::count);
+            static_assert(size(names) == stage_layout::count && size(pinnedHashes) == stage_layout::count);
             for (unsigned j = 0; j < stage_layout::count; ++j)
             {
                 auto bytes = files[j].bytes;
@@ -235,7 +235,7 @@ inline int run(HANDLE file, UINT64 length, const wchar_t *publicKey)
                     cerr << "Header signature did not verify against supplied key for " << names[j] << endl;
                     return 9;
                 }
-                if (hash != expected[j])
+                if (hash != pinnedHashes[j])
                 {
                     cerr << "Recovery halted: " << names[j] << " differs from pinned OSU1." << endl;
                     return 5;
