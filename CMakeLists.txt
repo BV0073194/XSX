@@ -258,11 +258,11 @@ set(m17 "${PROJECT_SOURCE_DIR}/m17")
 file(MAKE_DIRECTORY "${PROJECT_BINARY_DIR}/m17")
 add_custom_command(OUTPUT m17/signed.inc
  COMMAND "${efi_linker}" /lib /machine:x64 /def:${m17}/lab.def /out:lab.lib
- COMMAND "${assembler}" ${lab_flags} -Os -mno-sse -fno-builtin -c "${m17}/kernel.cpp" -o kernel.obj
+ COMMAND "${assembler}" ${lab_flags} -Oz -mno-sse -fno-builtin -c "${m17}/kernel.cpp" -o kernel.obj
  COMMAND "${efi_linker}" /subsystem:native /entry:start /nodefaultlib /machine:x64 /dynamicbase /timestamp:0 /out:lab-kernel.efi kernel.obj lab.lib
  COMMAND "${probe_dir}/auth/release/sign.exe" m17
  WORKING_DIRECTORY "${PROJECT_BINARY_DIR}/m17"
- DEPENDS boot-lab/signed.inc boot-lab/auth/release/sign.exe "${m17}/lab.def" "${m17}/kernel.cpp" "${m17}/boot_handoff.hpp" m18/live.hpp m18/resident.hpp m19/guest.hpp m19/device.hpp VERBATIM)
+ DEPENDS boot-lab/signed.inc boot-lab/auth/release/sign.exe "${m17}/lab.def" "${m17}/kernel.cpp" "${m17}/boot_handoff.hpp" m18/live.hpp m18/resident.hpp m19/guest.hpp m19/device.hpp m17/drawing.hpp m18/rounds.inc m20/abi.hpp VERBATIM)
 target_sources(xsx PRIVATE "${PROJECT_BINARY_DIR}/m17/signed.inc")
 add_test(NAME m17 COMMAND xsx m17-test)
 if(EXISTS "${PROJECT_BINARY_DIR}/recovery.ntfs")
@@ -279,3 +279,14 @@ if(EXISTS "${PROJECT_BINARY_DIR}/recovery.ntfs")
  set_tests_properties(m19_platform PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" TIMEOUT 270 RESOURCE_LOCK lab_ssd)
  set_tests_properties(m18_cold_boot PROPERTIES RESOURCE_LOCK lab_ssd)
 endif()
+
+file(MAKE_DIRECTORY "${PROJECT_BINARY_DIR}/m20")
+add_custom_command(OUTPUT m20/signed.inc
+ COMMAND "${assembler}" ${guest_flags} -Os -mno-red-zone -fno-builtin -fno-asynchronous-unwind-tables -c "${PROJECT_SOURCE_DIR}/m20/stage.cpp" -o stage.o
+ COMMAND "${ldlinux}" --oformat=binary -T "${PROJECT_SOURCE_DIR}/m20/stage.ld" stage.o -o lab-kernel.efi
+ COMMAND "${probe_dir}/auth/release/sign.exe"
+ WORKING_DIRECTORY "${PROJECT_BINARY_DIR}/m20"
+ DEPENDS boot-lab/auth/release/sign.exe m20/stage.cpp m20/stage.ld m20/abi.hpp m17/boot_handoff.hpp m17/drawing.hpp m18/live.hpp m18/rounds.inc m19/guest.hpp m19/device.hpp VERBATIM)
+target_sources(xsx PRIVATE "${PROJECT_BINARY_DIR}/m20/signed.inc")
+add_test(NAME m20_chain COMMAND xsx m20-test)
+set_tests_properties(m20_chain PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" TIMEOUT 270)

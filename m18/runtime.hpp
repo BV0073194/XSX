@@ -5,6 +5,7 @@
 #include "persistent_disk.hpp"
 #include "recovery_service.hpp"
 #include "../m19/platform.hpp"
+#include "../m20/loader.hpp"
 namespace m18
 {
 struct Runtime
@@ -15,7 +16,10 @@ struct Runtime
     SSD ssd;
     Live *live{};
     bool extended;
-    explicit Runtime(bool test, bool trace) : ssd(test), extended(trace)
+    m20::Mode mode;
+    bool chain;
+    explicit Runtime(bool test, bool trace,m20::Mode scenario=m20::Mode::Legacy)
+        : ssd(test,scenario!=m20::Mode::Legacy), extended(trace),mode(scenario),chain(mode!=m20::Mode::Legacy)
     {
     }
     U64 boot()
@@ -25,8 +29,10 @@ struct Runtime
         auto image = manager.stage(file, version);
         require(image.has_value());
         puts("AUTH Ed25519 chain and PE verified from SSD");
-        recovery.media.open(L"build/recovery.ntfs");
-        require(recovery.media.sectors > 2);
+        if(!chain || (mode==m20::Mode::Live && GetFileAttributesW(L"build/recovery.ntfs")!=INVALID_FILE_ATTRIBUTES)) {
+            recovery.media.open(L"build/recovery.ntfs");
+            require(recovery.media.sectors>2);
+        } else puts("OFFLINE Recovery detached");
         p.setup(*image, manager.volume, extended ? 16u << 20 : 0x80000);
         if (extended)
         {
@@ -39,6 +45,14 @@ struct Runtime
         }
         p.region(shared, 4096, 3);
         p.region(buffer, 4096, 1);
+        if(chain) {
+            p.region(m20::regs,8192,3);
+            p.region(m20::adminCq,8192,1);
+            *reinterpret_cast<unsigned*>(p.vm.ram+m20::regs)=15;
+            p.region(m20::staging,8192,3);
+            p.h.nvme=2;
+            printf("ROOT %s\n",m19::hexDigest(digest(lab::root)).c_str());
+        }
         p.h.reserved = shared;
         memcpy(p.vm.ram + abi, &p.h, sizeof p.h);
         live = reinterpret_cast<Live *>(p.vm.ram + shared);
@@ -49,16 +63,22 @@ struct Runtime
             if (extended)
                 m19::stepEntry(p, i, image->entry);
         }
+        if(chain) {
+            for(unsigned i=1;i<8;i++) require(p.report(i)==m20::park+i);
+            puts("PARK 7");
+        }
         if (extended)
         {
             require(p.report(0) == m19::pci);
             m19::device(p, ssd, m19::pci, 0);
+            if(chain) m20::configureStorage(p,ssd);
         }
         unsigned head = 0;
         constexpr unsigned sequence[] = {ssdRead,      ssdRead,      ssdRead, ssdRead, commit,
                                          recoveryRead, recoveryRead, scan,    ready};
         for (auto expected : sequence)
         {
+            if(!live->sectors && (expected==recoveryRead || expected==scan)) continue;
             auto request = p.report(0);
             if (extended && expected == ssdRead)
             {
@@ -75,15 +95,34 @@ struct Runtime
             if (request == commit)
             {
                 require(live->lba == SSD::settings);
+                if(chain) {
+                    for(unsigned i=0;i<m20::sectors;i++) {
+                        require(p.report(0)==m19::ring);
+                        m19::device(p,ssd,m19::ring,head++);
+                        if(i==1 && mode==m20::Mode::Corrupt) p.vm.ram[buffer]^=1;
+                        if(i==0 && mode==m20::Mode::WrongKey) memcpy(p.vm.ram+buffer,lab::root,32);
+                    }
+                    require(p.report(0)==m20::authorize);
+                    require(*reinterpret_cast<unsigned*>(p.vm.ram+m19::irq+12)==head);
+                    printf("STORAGE %u interrupt completions\n",head);
+                    if(!m20::authorizePage(p,*live)) {
+                        require(!live->approval && !reinterpret_cast<U64*>(p.vm.ram+0x4000)[m20::entry/page]);
+                        puts("REJECT Stage two blocked before mapping or VP entry");
+                        require(mode==m20::Mode::Corrupt || mode==m20::Mode::WrongKey);
+                        return 0;
+                    }
+                    require(mode==m20::Mode::Live || mode==m20::Mode::Offline);
+                }
                 ssd.save(live->boots);
             }
             if (request == scan)
                 recovery.start();
         }
+        if(chain) for(unsigned i=0;i<8;i++) m20::observe(p,i);
         if (extended)
             printf("BUS %u %llx %llx %llx\n", head, p.h.acpi, p.h.madt, p.h.apic);
         printf("BOOT %llu %llu\n", live->boots, live->sectors * 512);
-        puts("MEDIA Guest checked GPT, signed volume, NTFS boot sector and MFT in one WHP partition");
+        if(live->sectors) puts("MEDIA Guest checked GPT, signed volume, NTFS boot sector and MFT in one WHP partition");
         fflush(stdout);
         return live->boots;
     }
@@ -143,11 +182,13 @@ struct Runtime
                     Sleep(1);
                 }
                 require(!error && live->generation == round && !live->arrived);
+                if(chain) require(live->online==8);
                 auto logs = reinterpret_cast<Record *>(p.vm.ram + records);
                 for (unsigned i = 0; i < 8; i++)
                 {
                     require(live->completed[i] == round && live->messages[i] == round && live->ticks[i] > ticks[i] &&
                             logs[i].magic == magic && logs[i].apic == p.h.cpu[i].apic && logs[i].version == version);
+                    if(chain) require(logs[i].relocated==m20::entry);
                     ticks[i] = live->ticks[i];
                 }
                 if (extended)
@@ -166,7 +207,7 @@ struct Runtime
                 if (test)
                 {
                     require(GetTickCount64() - start < 120000);
-                    if (round >= 8 && recovery.done && (!extended || audited))
+                    if (round >= 8 && (!live->sectors || (recovery.done && (!extended || audited))))
                         break;
                 }
                 else
@@ -193,19 +234,26 @@ struct Runtime
         finish();
         printf("END %u rounds / %u XVD / %u trees matched / %u unsupported / %u failed\n", live->generation,
                recovery.found.load(), recovery.verified.load(), recovery.unsupported.load(), recovery.failed.load());
-        if (test)
+        if (test && live->sectors)
             require(recovery.found == 46 && recovery.verified + recovery.unsupported == 46 && !recovery.failed);
     }
 };
-inline int start(bool test, bool extended = false)
+inline int start(bool test, bool extended = false,bool chain=false)
 {
     if (!test)
         require(_setmode(_fileno(stdout), _O_BINARY) != -1 &&
                 GetFileType(GetStdHandle(STD_OUTPUT_HANDLE)) == FILE_TYPE_PIPE);
+    if(test && chain) {
+        for(auto scenario:{m20::Mode::Corrupt,m20::Mode::WrongKey,m20::Mode::Offline}){
+            Runtime trial(true,true,scenario);
+            if(scenario==m20::Mode::Offline){require(trial.boot()!=0);trial.run(true);}
+            else require(!trial.boot());
+        }
+    }
     U64 previous{};
     for (int i = 0; i < (test ? 2 : 1); i++)
     {
-        Runtime vm(test, extended);
+        Runtime vm(test,extended,chain?m20::Mode::Live:m20::Mode::Legacy);
         auto boots = vm.boot();
         require(!previous || boots == previous + 1);
         previous = boots;

@@ -1,6 +1,29 @@
 // Resident extension to the signed ABI 17 research kernel.
 #include "live.hpp"
+#include "../m20/abi.hpp"
 #include "../m19/guest.hpp"
+static void connectDisk(volatile m18::Live *s) {
+    using namespace m20;
+    auto r=(volatile unsigned*)regs;
+    if(*(volatile unsigned*)(m19::completion+144)!=regs || (r[0]&65535)<15) Report(0xbad);
+    r[9]=0x30003;
+    r[10]=adminSq;
+    r[12]=adminCq;
+    r[5]=0x460001;
+    Report(enable);
+    if(r[7]!=1) Report(0xbad);
+    auto sq=(volatile m19::Command*)adminSq;
+    auto cq=(volatile m19::Completion*)adminCq;
+    sq[0].op=6; sq[0].ns=1; sq[0].prp=nsPage;
+    sq[1].op=0x10005; sq[1].prp=m19::completion; sq[1].lba=0x3000f0001ULL;
+    sq[2].op=0x20001; sq[2].prp=m19::queue; sq[2].lba=0x10001000f0001ULL;
+    for(unsigned i=0;i<3;i++) {
+        Report(submit);
+        if(cq[i].cid!=i || cq[i].status!=1) Report(0xbad);
+    }
+    s->capacity=*(volatile U64*)nsPage;
+    if(!s->capacity || *(volatile unsigned char*)(nsPage+130)!=9) Report(0xbad);
+}
 static void resident(const Handoff *h, unsigned id)
 {
     using namespace m18;
@@ -13,6 +36,7 @@ static void resident(const Handoff *h, unsigned id)
     {
         if (extended)
             m19::validate(h);
+        if(h->nvme==2) connectDisk(s);
         s->lba = 1;
         if (extended)
             m19::readDisk(s, 0);
@@ -26,6 +50,8 @@ static void resident(const Handoff *h, unsigned id)
         else
             Report(ssdRead);
         U64 system = data[4], settings = data[20];
+        U64 second=data[36];
+        if(h->nvme==2 && (!second || data[37]>=s->capacity || data[37]<second+m20::sectors-1)) Report(0xbad);
         s->lba = system;
         if (extended)
             m19::readDisk(s, 2);
@@ -40,6 +66,17 @@ static void resident(const Handoff *h, unsigned id)
             Report(ssdRead);
         s->boots = data[0] + 1;
         Report(commit);
+        if(h->nvme==2) {
+            auto target=(volatile U64*)m20::staging;
+            for(unsigned i=0;i<m20::sectors;i++) {
+                s->lba=second+i;
+                m19::readDisk(s,i+4);
+                for(unsigned j=0;j<64;j++) target[64*i+j]=data[j];
+            }
+            Report(m20::authorize);
+            if(s->approval!=m20::approval) Report(0xbad);
+        }
+        if(s->sectors) {
         s->lba = 0;
         Report(recoveryRead);
         auto bytes = (volatile unsigned char *)data;
@@ -51,6 +88,7 @@ static void resident(const Handoff *h, unsigned id)
         if ((unsigned)data[0] != 0x454c4946)
             Report(0xbad);
         Report(scan);
+        }
         auto p = (unsigned char *)h->pixels;
         rect(p, 0, 0, width, height, 0x101e2c);
         rect(p, 0, 0, width, 3, 0x45e7ba);
@@ -58,39 +96,15 @@ static void resident(const Handoff *h, unsigned id)
         label(p, 186, 15, "SSD OK  RO OK", 0x45e7ba);
         Report(ready);
     }
+    if(h->nvme==2) {
+        if(id) Report(m20::park+id);
+        if(s->approval!=m20::approval) Report(0xbad);
+        using Next=void(*)(const Handoff*,unsigned);
+        reinterpret_cast<Next>(m20::entry)(h,id);
+        __builtin_unreachable();
+    }
     auto log = (Record *)h->trace;
     log[id] = {h->magic, h->version, h->cpu[id].apic, (unsigned)h->volumeBytes - 4096, (U64)relocated};
     auto p = (unsigned char *)h->pixels;
-    int x = 12 + 75 * (id % 4), y = 38 + 49 * (id / 4);
-    rect(p, x, y, 69, 41, 0x20364a);
-    char name[] = "CPU 0";
-    name[4] += id;
-    label(p, x + 10, y + 8, name, 0xffffff);
-    for (unsigned round = 1;; round++)
-    {
-        // Each VP sends the next VP a sequence number before joining the rendezvous.
-        __atomic_store_n(&s->messages[(id + 1) % 8], round, __ATOMIC_RELEASE);
-        if (__atomic_add_fetch(&s->arrived, 1, __ATOMIC_ACQ_REL) == 8)
-        {
-            __atomic_store_n(&s->arrived, 0, __ATOMIC_RELAXED);
-            __atomic_store_n(&s->generation, round, __ATOMIC_RELEASE);
-        }
-        while (__atomic_load_n(&s->generation, __ATOMIC_ACQUIRE) != round)
-            asm volatile("pause");
-        if (__atomic_load_n(&s->messages[id], __ATOMIC_ACQUIRE) != round)
-            Report(0xbad);
-        s->ticks[id] = __builtin_ia32_rdtsc();
-        s->completed[id] = round;
-        rect(p, x, y + 27, 69, 6, 0x122335);
-        rect(p, x + ((round + id * 4) % 29) * 2, y + 27, 12, 6, 0x45e7ba);
-        if (extended)
-        {
-            __atomic_fetch_add((unsigned *)(m19::irq + 8), 1, __ATOMIC_ACQ_REL);
-            while (__atomic_load_n((unsigned *)(m19::irq + 8), __ATOMIC_ACQUIRE) != 8 * round)
-                asm volatile("pause");
-            m19::interruptRound(id, round);
-            m19::present(id, p);
-        }
-        Report(0xc000 + id);
-    }
+#include "rounds.inc"
 }

@@ -8,7 +8,8 @@ struct Live
     unsigned long long lba, sectors, boots;
     unsigned arrived, generation, completed[8], messages[8];
     unsigned long long ticks[8];
-    unsigned discovered, verified;
+    unsigned discovered, verified, online;
+    unsigned long long approval, capacity;
 };
 static_assert(sizeof(Live) <= 4096);
 } // namespace m18

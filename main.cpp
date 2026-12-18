@@ -298,6 +298,8 @@ try
         return milestone(mode);
     if (mode == "diagnostics")
         return testHypervisorDiagnostics();
+    if (mode=="m20-stream" && argc==2) return m18::start(false,true,true);
+    if (mode=="m20-test" && argc==2) return m18::start(true,true,true);
     if (mode=="m19-stream" && argc==2) return m18::start(false,true);
     if (mode=="m19-test" && argc==2) {m19::negativeTests(); return m18::start(true,true);}
     if (mode == "m18-stream" && argc == 2) return m18::start(false);

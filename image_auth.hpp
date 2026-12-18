@@ -28,14 +28,18 @@ inline AuthReceipt verify(span<BYTE> bytes, const xvd::PublicKey *comparison = n
     array<BYTE, 32> digest{};
     if (bytes.size() < 4096 || bytes.size() > MAXDWORD)
         return {digest, 1, 0, Header::Rejected};
-    BCRYPT_ALG_HANDLE alg = nullptr;
-    require(BCryptOpenAlgorithmProvider(&alg, BCRYPT_SHA256_ALGORITHM, nullptr, 0) == 0);
-    BCRYPT_HASH_HANDLE hash = nullptr;
-    require(BCryptCreateHash(alg, &hash, 0, 0, nullptr, 0, 0) == 0);
-    require(BCryptHashData(hash, bytes.data(), ULONG(bytes.size()), 0) == 0);
-    require(BCryptFinishHash(hash, digest.data(), 32, 0) == 0);
-    BCryptDestroyHash(hash);
-    BCryptCloseAlgorithmProvider(alg, 0);
+    struct HashContext {
+        BCRYPT_ALG_HANDLE alg{};
+        BCRYPT_HASH_HANDLE hash{};
+        ~HashContext() {
+            if(hash) BCryptDestroyHash(hash);
+            if(alg) BCryptCloseAlgorithmProvider(alg,0);
+        }
+    } ctx;
+    require(BCryptOpenAlgorithmProvider(&ctx.alg, BCRYPT_SHA256_ALGORITHM, nullptr, 0) == 0);
+    require(BCryptCreateHash(ctx.alg, &ctx.hash, nullptr, 0, nullptr, 0, 0) == 0);
+    require(BCryptHashData(ctx.hash, bytes.data(), ULONG(bytes.size()), 0) == 0);
+    require(BCryptFinishHash(ctx.hash, digest.data(), 32, 0) == 0);
     unsigned pages{};
     unsigned status =
         xbox::recovery_stage::xsx_xvd_tree(bytes.data(), bytes.size(), xbox::recovery_stage::pageHash, &pages);

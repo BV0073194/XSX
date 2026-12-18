@@ -11,6 +11,11 @@ static void readDisk(volatile m18::Live *s, unsigned id)
     q[id].prp = m18::buffer;
     q[id].lba = s->lba;
     Report(ring);
+    if(s->capacity) {
+        asm volatile("sti" ::: "memory");
+        while(*(volatile unsigned*)(irq+12)<id+1) asm volatile("pause");
+        asm volatile("cli" ::: "memory");
+    }
     if (cq[id].cid != id || cq[id].status != 1 || cq[id].qid != 1 || cq[id].head != id + 1)
         Report(0xbad);
 }
