@@ -1,0 +1,7 @@
+{
+  "name": "xbox",
+  "version": "0.1.0",
+  "description": "Build and verify the independent XSX-VM research profile on Windows.",
+  "skills": "./skills/",
+  "interface": { "displayName": "Xbox" }
+}

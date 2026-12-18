@@ -1,0 +1,20 @@
+0BSD applies to the original files shell_init.cpp, gpu_client.cpp, xsx_gpu.h and the compiled xsx-gpu executable, init.cpp, its compiled /init executable, kernel.cpp, its assembled guest binary, the seven-byte test guest in main.cpp and all guest instruction arrays and corresponding assembly comments in vm64.hpp and xbox_vm_config.hpp.
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+
+
+
+
+
+The original embedded recovery_guest.cpp and recovery.ld also use the 0BSD license above.
+The original ten-byte test guest in lab_boot.hpp also uses the 0BSD license above.

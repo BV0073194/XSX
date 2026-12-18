@@ -1,0 +1,218 @@
+Start testing: Dec 17 18:26 Pacific Standard Time
+----------------------------------------------------------
+1/13 Testing: scheduler
+1/13 Test: scheduler
+Command: "C:/Users/legos/Documents/XSX/build/Release/xsx.exe" "scheduler"
+Directory: C:/Users/legos/Documents/XSX/build
+"scheduler" start time: Dec 17 18:26 Pacific Standard Time
+Output:
+----------------------------------------------------------
+Intel(R) Core(TM) Ultra 9 275HX RAM MiB 64980
+Efficiency class 0 cores 16
+Efficiency class 1 cores 8
+1 lanes 1 slots 7.0094 payload GB/s checksum 3244008651907625205
+3 lanes 6 slots 22.5993 payload GB/s checksum 3244008651907625205
+22 lanes 176 slots 7.40157 payload GB/s checksum 3244008651907625205
+<end of output>
+Test time =   0.46 sec
+----------------------------------------------------------
+Test Passed.
+"scheduler" end time: Dec 17 18:26 Pacific Standard Time
+"scheduler" time elapsed: 00:00:00
+----------------------------------------------------------
+
+2/13 Testing: gpu
+2/13 Test: gpu
+Command: "C:/Users/legos/Documents/XSX/build/Release/xsx.exe" "gpu"
+Directory: C:/Users/legos/Documents/XSX/build
+"gpu" start time: Dec 17 18:26 Pacific Standard Time
+Output:
+----------------------------------------------------------
+NVIDIA GeForce RTX 5070 Ti Laptop GPU VRAM MiB 11944
+D3D12 clear completed
+<end of output>
+Test time =   0.43 sec
+----------------------------------------------------------
+Test Passed.
+"gpu" end time: Dec 17 18:26 Pacific Standard Time
+"gpu" time elapsed: 00:00:00
+----------------------------------------------------------
+
+3/13 Testing: storage
+3/13 Test: storage
+Command: "C:/Users/legos/Documents/XSX/build/Release/xsx.exe" "storage"
+Directory: C:/Users/legos/Documents/XSX/build
+"storage" start time: Dec 17 18:26 Pacific Standard Time
+Output:
+----------------------------------------------------------
+DirectStorage verified 64 KiB
+<end of output>
+Test time =   0.08 sec
+----------------------------------------------------------
+Test Passed.
+"storage" end time: Dec 17 18:26 Pacific Standard Time
+"storage" time elapsed: 00:00:00
+----------------------------------------------------------
+
+4/13 Testing: guest
+4/13 Test: guest
+Command: "C:/Users/legos/Documents/XSX/build/Release/xsx.exe" "guest"
+Directory: C:/Users/legos/Documents/XSX/build
+"guest" start time: Dec 17 18:26 Pacific Standard Time
+Output:
+----------------------------------------------------------
+WHP exit 8
+Guest AX=42
+<end of output>
+Test time =   0.04 sec
+----------------------------------------------------------
+Test Passed.
+"guest" end time: Dec 17 18:26 Pacific Standard Time
+"guest" time elapsed: 00:00:00
+----------------------------------------------------------
+
+5/13 Testing: long64
+5/13 Test: long64
+Command: "C:/Users/legos/Documents/XSX/build/Release/xsx.exe" "long64"
+Directory: C:/Users/legos/Documents/XSX/build
+"long64" start time: Dec 17 18:26 Pacific Standard Time
+Output:
+----------------------------------------------------------
+<end of output>
+Test time =   0.04 sec
+----------------------------------------------------------
+Test Passed.
+"long64" end time: Dec 17 18:26 Pacific Standard Time
+"long64" time elapsed: 00:00:00
+----------------------------------------------------------
+
+6/13 Testing: protect
+6/13 Test: protect
+Command: "C:/Users/legos/Documents/XSX/build/Release/xsx.exe" "protect"
+Directory: C:/Users/legos/Documents/XSX/build
+"protect" start time: Dec 17 18:26 Pacific Standard Time
+Output:
+----------------------------------------------------------
+Blocked GPA 5000
+Blocked GPA 6000
+<end of output>
+Test time =   0.04 sec
+----------------------------------------------------------
+Test Passed.
+"protect" end time: Dec 17 18:26 Pacific Standard Time
+"protect" time elapsed: 00:00:00
+----------------------------------------------------------
+
+7/13 Testing: smp
+7/13 Test: smp
+Command: "C:/Users/legos/Documents/XSX/build/Release/xsx.exe" "smp"
+Directory: C:/Users/legos/Documents/XSX/build
+"smp" start time: Dec 17 18:26 Pacific Standard Time
+Output:
+----------------------------------------------------------
+Shared increments 20000
+<end of output>
+Test time =   0.05 sec
+----------------------------------------------------------
+Test Passed.
+"smp" end time: Dec 17 18:26 Pacific Standard Time
+"smp" time elapsed: 00:00:00
+----------------------------------------------------------
+
+8/13 Testing: devices
+8/13 Test: devices
+Command: "C:/Users/legos/Documents/XSX/build/Release/xsx.exe" "devices"
+Directory: C:/Users/legos/Documents/XSX/build
+"devices" start time: Dec 17 18:26 Pacific Standard Time
+Output:
+----------------------------------------------------------
+Mailbox 42, unsupported port rejected
+<end of output>
+Test time =   0.04 sec
+----------------------------------------------------------
+Test Passed.
+"devices" end time: Dec 17 18:26 Pacific Standard Time
+"devices" time elapsed: 00:00:00
+----------------------------------------------------------
+
+9/13 Testing: apic
+9/13 Test: apic
+Command: "C:/Users/legos/Documents/XSX/build/Release/xsx.exe" "apic"
+Directory: C:/Users/legos/Documents/XSX/build
+"apic" start time: Dec 17 18:26 Pacific Standard Time
+Output:
+----------------------------------------------------------
+Timer exit 2 RIP 802b ticks 1
+<end of output>
+Test time =   0.05 sec
+----------------------------------------------------------
+Test Passed.
+"apic" end time: Dec 17 18:26 Pacific Standard Time
+"apic" time elapsed: 00:00:00
+----------------------------------------------------------
+
+10/13 Testing: watchdog
+10/13 Test: watchdog
+Command: "C:/Users/legos/Documents/XSX/build/Release/xsx.exe" "watchdog"
+Directory: C:/Users/legos/Documents/XSX/build
+"watchdog" start time: Dec 17 18:26 Pacific Standard Time
+Output:
+----------------------------------------------------------
+Spin loop cancelled
+<end of output>
+Test time =   0.11 sec
+----------------------------------------------------------
+Test Passed.
+"watchdog" end time: Dec 17 18:26 Pacific Standard Time
+"watchdog" time elapsed: 00:00:00
+----------------------------------------------------------
+
+11/13 Testing: eight
+11/13 Test: eight
+Command: "C:/Users/legos/Documents/XSX/build/Release/xsx.exe" "eight"
+Directory: C:/Users/legos/Documents/XSX/build
+"eight" start time: Dec 17 18:26 Pacific Standard Time
+Output:
+----------------------------------------------------------
+Eight VP signatures verified
+<end of output>
+Test time =   0.05 sec
+----------------------------------------------------------
+Test Passed.
+"eight" end time: Dec 17 18:26 Pacific Standard Time
+"eight" time elapsed: 00:00:00
+----------------------------------------------------------
+
+12/13 Testing: paging
+12/13 Test: paging
+Command: "C:/Users/legos/Documents/XSX/build/Release/xsx.exe" "paging"
+Directory: C:/Users/legos/Documents/XSX/build
+"paging" start time: Dec 17 18:26 Pacific Standard Time
+Output:
+----------------------------------------------------------
+Guest remap verified
+<end of output>
+Test time =   0.04 sec
+----------------------------------------------------------
+Test Passed.
+"paging" end time: Dec 17 18:26 Pacific Standard Time
+"paging" time elapsed: 00:00:00
+----------------------------------------------------------
+
+13/13 Testing: displaydisk
+13/13 Test: displaydisk
+Command: "C:/Users/legos/Documents/XSX/build/Release/xsx.exe" "displaydisk"
+Directory: C:/Users/legos/Documents/XSX/build
+"displaydisk" start time: Dec 17 18:26 Pacific Standard Time
+Output:
+----------------------------------------------------------
+512-byte sector round trip, 1024 pixels verified, sector 8 rejected
+<end of output>
+Test time =   0.04 sec
+----------------------------------------------------------
+Test Passed.
+"displaydisk" end time: Dec 17 18:26 Pacific Standard Time
+"displaydisk" time elapsed: 00:00:00
+----------------------------------------------------------
+
+End testing: Dec 17 18:26 Pacific Standard Time

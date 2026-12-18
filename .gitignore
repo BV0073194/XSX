@@ -1,0 +1,11 @@
+build/
+ds/
+ds.zip
+OSU1_ZipDrop/
+target/
+*.key
+*.blob
+*.xvd
+*.ntfs
+*.zip
+.env

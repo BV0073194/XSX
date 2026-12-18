@@ -1,0 +1,293 @@
+# XSX-VM • Windows x64 research baseline
+
+Windows 11, MSVC with C++23 support, Windows SDK, CMake 3.25+, Rust 1.85+ (MSVC x64 target), Windows tar.exe, Clang and ld.lld (set -Dllvm=PATH_TO_LLVM_BIN if needed), firmware virtualization and Windows Hypervisor Platform. Run from PowerShell with WHP access. A restricted sandbox returned 0x80070005. Missing hypervisor reports skip 77 when the API is present. No host settings are changed.
+
+    cmake -S . -B build -A x64 -DXSX_STAGE=ON
+    cmake --build build --config Release --target publish
+    ctest --test-dir build -C Release -V
+    .\build\Release\xsx.exe
+
+Individual arguments are scheduler, gpu, storage, guest, long64, protect, smp, devices, watchdog, eight, apic, paging and displaydisk. See build/migration.log for local regression results. Linux is a separate mode. The default run includes boot and modifies the private disk described below. Configure downloads hash-pinned Microsoft DirectStorage 1.3.0 from NuGet. Review ds/LICENSE.txt and ds/LICENSE-CODE.txt before use or redistribution. Keep SDK and build outputs local. GUEST-LICENSE.txt describes the original 0BSD guest programs. The locally installed Linux kernel is separate.
+
+## Milestone 7 • Linux graphics and private Ethernet
+
+Open [linux-graphics.cmd](linux-graphics.cmd) from the project directory or run the Release executable from PowerShell.
+
+    .\build\Release\xsx.exe linux7
+
+One WHP partition boots eight Linux processors, 1 GiB RAM, the persistent ext2 volume, a serial BusyBox shell and a DX12 window. The shell remains usable while the guest graphics process runs. Use the graphics window for these controls.
+
+| Input | Action |
+|---|---|
+| Move mouse or use arrow keys | Orbit the scene |
+| Left click or Space | Switch palettes |
+| Right click | Recenter and reset zoom |
+| Wheel | Zoom |
+| Escape or window close | Finish the graphics client |
+
+Use exit in the terminal to sync and unmount /data. If graphics is still running, the shutdown script waits for it. Close the window with Escape. Each graphical session has a five-minute limit. The entire interactive VM has a 30-minute limit. Avoid running two interactive profiles at once because they use the same exclusive data image.
+
+From shell mode, run xsx-gpu to start the same client in the foreground. In linux7, wait until the original client has finished before relaunching. The client log from automatic launch is available at /tmp/gpu.log.
+
+![DX12 readback from the eight-vCPU Linux preview](milestone7-preview.png)
+
+### Linux graphics interface
+
+The installed kernel has CONFIG_DRM_VGEM=y and CONFIG_DRM_VIRTIO_GPU disabled. Its DXG driver expects a VMBus transport the research platform does not provide. [Linux vgem](https://github.com/torvalds/linux/tree/master/drivers/gpu/drm/vgem) supplies buffer storage. GPU acceleration is specific to programs using the XSX-VM paravirtual interface. There is no general-purpose Linux hardware driver, accelerated desktop, Vulkan, OpenGL, CUDA or NVIDIA passthrough here.
+
+* [gpu_client.cpp](gpu_client.cpp) is a native Linux x86-64 program built into shell.cpio. It opens /dev/dri/card0, allocates a 640 by 360 RGBA8 DRM object and maps it in userspace. The guest generates geometry and colors, processes window input, requests computation and checks readback.
+* [xsx_gpu.h](xsx_gpu.h) exposes synchronous operations for a 230,400-element integer affine transform, a fixed 128 by 128 unsigned matrix multiplication, sphere rendering and shutdown. The caller supplies a page-aligned, writable 921,600-byte guest buffer. The interface uses CPUID leaf 0x58535835 with RCX 0x7100 through 0x7103, RBX holding the guest virtual address and RDX holding scalar arguments. It is intended for a single trusted client under this runner.
+* [accelerated.hpp](accelerated.hpp) translates each page from the submitting VP, checks permissions and physical bounds, then copies through staging buffers. A single host thread owns the command queue and window across Linux CPU migrations. Only the compiled-in [compute kernels](compute.hlsl.inc) execute. Linux supplies data, never shader bytecode, DX12 command streams or host addresses. GPU fences precede readback. The full frame is copied back to Linux on every submission. This prioritizes correctness over latency.
+* The window forwards a compact key and pointer state to xsx-gpu. Input is local to this client. The serial terminal handles shell input. Linux-wide evdev devices, arbitrary mouse capture and global key hooks are outside this profile.
+
+### VirtIO networking
+
+[net.hpp](net.hpp) implements a legacy PCI network function at 00:02.0 with two 128-entry split queues, I/O BAR 0xc100 and IRQ6. The built-in [Linux VirtIO driver](https://docs.kernel.org/driver-api/virtio/virtio.html) brings up eth0 at 192.0.2.2/24. The in-process peer 192.0.2.1 answers ARP, ICMP echo and UDP echo on port 7. Boot checks ping and verifies UDP payload bytes through a Linux socket.
+
+    ip addr show eth0
+    ping -c 3 192.0.2.1
+    cat /proc/interrupts
+
+The peer does not open host sockets or forward packets. There is no host bridge, NAT, internet, DHCP or DNS. Traffic outside the supported private protocols is dropped. Descriptor chain length, direction, address bounds, queue progress and frame size are checked. The device uses synchronous packet handling and has no offloads or external uplink.
+
+### Tests
+
+    .\build\Release\xsx.exe linux7-preview
+    .\build\Release\xsx.exe linux7-test
+    ctest --test-dir build -C Release --output-on-failure
+
+Preview runs a visible four-second display with automated shell input and a separate test disk. The captured run returned 240 frames with 239 changes. The hidden regression checks 60 frames and 59 changes, synthetic pointer motion, click, wheel, Right Arrow and Space. Linux recomputes all 16,384 matrix results and all affine elements independently. The network negative test deliberately rejects invalid descriptors and malformed packets. No physical keyboard or mouse input was required for the automated run. These timings describe the included workload only.
+
+The Release suite passed 20 tests. See [the full log](milestone7-results.txt) and [clean build runs](milestone7-clean.txt). The integrated test passed three consecutive clean-build runs. No authorized Xbox environment was used. Xbox OS and game support remain unverified.
+
+## Milestone 6 • Eight-vCPU Linux shell
+
+Launch linux-shell.cmd or run the following from a Windows terminal with WHP access.
+
+    .\build\Release\xsx.exe shell
+
+Wait for the xsx# prompt. The shell runs inside Linux as root. Try these commands.
+
+    uname -sr
+    cat /sys/devices/system/cpu/online
+    grep -c '^processor' /proc/cpuinfo
+    df -h /data
+    echo hello > /data/greeting
+    cat /data/greeting
+    exit
+
+**Use exit to sync and unmount before the 30-minute session limit.** Abrupt shutdown can leave ext2 dirty. The 64 MiB volume is stored beside the executable in xsx.exe.data.vblk with a 4 KiB private header. Back it up while stopped before removing or replacing the build directory. Only /data persists. No host directory, physical disk, WSL distribution or host network adapter is attached. Milestone 7 adds a private virtual Ethernet link. The VM formats only an image it has just created. A preexisting image must have the expected size and signature. A failed format or mount requires offline recovery. Do not mount the wrapper file as a raw filesystem.
+
+The shell accepts console characters and redirected ASCII input. End scripts with exit. Windows terminal escape sequences are filtered and extended editing keys are limited. The original single-vCPU display remains available. Use linux7 for simultaneous eight-vCPU graphics and shell access. The interactive startup is limited to 30 minutes including boot and the UART output has a two-million-byte cap.
+
+### Platform
+
+* smplinux.hpp runs eight WHP processors with local APIC emulation, one worker per VP and a single lock for peripheral access. acpi.hpp supplies RSDP, XSDT, FADT, DSDT with PCI routing and a MADT with eight LAPIC entries. Linux starts the secondary CPUs. The SMP boot profile maps 1 GiB and retains the Milestone 5 host limits and pinned kernel. Guest MemTotal is lower because Linux reserves some RAM.
+* The kernel uses its built-in 8250 driver for a 16550A at COM1, IRQ4. The virtual CMOS device supplies UTC to rtc_cmos. CMOS writes stay in the VM. Alarm delivery and persistent CMOS settings are unimplemented. The host delivers legacy external interrupts through WHP interrupt windows on VP0 and wakes halted processors. This is a limited legacy interrupt path without an I/O APIC.
+* virtio.hpp implements a legacy PCI VirtIO block function at 00:01.0, port 0xc000 and IRQ5. The Linux virtio_blk driver enumerates /dev/vda. One 128-entry split queue handles direct descriptors for reads, writes, flushes and device ID. The backend uses synchronous file operations under the device lock. There is no MSI-X, multiqueue, indirect descriptor support or hotplug. See [Linux VirtIO documentation](https://docs.kernel.org/driver-api/virtio/virtio.html).
+* image.rs builds shell.cpio from the pinned Debian [busybox-static](https://packages.debian.org/trixie/busybox-static) package 1:1.37.0-6+b10. CMake fetches the amd64 deb from [Debian](https://deb.debian.org/debian/pool/main/b/busybox/) and verifies its SHA-256. The runner checks the archive against its build-time hash. Keep shell.cpio with the executable. The package copyright file is available inside the guest at /busybox-copyright. BusyBox and Linux retain their own licenses. Keep these build products local unless distribution obligations, including corresponding source, are satisfied.
+
+### Verification and remaining limits
+
+    .\build\Release\xsx.exe linux8
+    .\build\Release\xsx.exe virtqueue
+
+linux8 creates two successive VMs using xsx.exe.m6-test.vblk, separate from your interactive volume. The shell checks the online CPU range and memory floor. An automated serial command writes a unique marker, exits and unmounts. The next shell must read the exact marker. virtqueue deliberately triggers four validation errors, then checks an out-of-range sector returns a device error without host file access. The expected rejection messages contain source line numbers.
+
+milestone6-results.txt records all 18 tests. milestone6-clean.txt records formatting and persistence from a clean build. The SMP console log still reports a failed fast TSC probe, an unsupported Intel uncore performance MSR and the WSL DXG driver failing to register without VMBus. The bootloader supplies the WHP TSC frequency. No GPU passthrough is exposed. The VM is for the fixed kernel and trusted local workloads. Host file access still runs under the user's account. It has not been validated for hostile guest code. No authorized Xbox boot or game compatibility is claimed.
+
+## Evidence and limits
+
+XSX-SMI v2.1 in Downloads/ConsoleEmuTest ran for one simulated tick. Its estimated bandwidth, weighted lanes and ring cap describe demand. This independent implementation uses physical core counts minus two (clamped to 1–32) for one experiment. Windows controls placement. No cores are reserved. The shared chat body, prior regression suite and original system report were unavailable.
+
+Job i belongs to lane i modulo lane count. Each slot alternates empty and ready generations. Producers block on reuse and a single consumer retires jobs in order. Depths 1, 2 and 8 exercise wraparound and uneven tails. Compare checksums across runs. Timing covers thread startup, generating and reducing 16 KiB chunks and joining. Payload rate counts each chunk once. It cannot predict DRAM, SSD or console performance. Lane count and capacity vary together. Repeat under controlled power and thermal conditions before tuning.
+
+The original guest test runs one fixed real-mode vCPU with a single guest RX page at GPA 0x1000 backed by non-executable VirtualAlloc memory. CS base zero, RIP 0x1ff0. MOV AX,40 / ADD AX,2 / HLT. Only halt with AX 42 passes. No image input, device forwarding, guest-controlled paths or host callbacks. CTest limits guest runtime to ten seconds. See the Milestone 3 watchdog below. Keep arbitrary guests disabled pending watchdog, restricted process, memory permission tests and audited device boundaries.
+
+The host graphics test clears a 256-square offscreen render target and checks fence completion. Pixel readback and presentation remain untested. DirectStorage verifies a 64 KiB memory copy. File queues, NVMe throughput, decompression and GPU residency remain untested. Neither API is guest accessible.
+
+## Architecture and compatibility blockers
+
+* [Hot Chips 32, Xbox Series X System Architecture](https://ieeexplore.ieee.org/abstract/document/9220538) identifies the original presentation. Only the publication record was accessible. [Microsoft's architecture glossary](https://news.xbox.com/en-us/2020/03/16/xbox-series-x-glossary/) describes Zen 2 and custom RDNA 2. Intel WHP and discrete NVIDIA graphics leave CPU feature exposure, timing, shared memory behavior and graphics command translation unresolved.
+* [Velocity Architecture](https://news.xbox.com/en-us/2020/03/16/xbox-series-x-glossary/) combines custom NVMe, hardware decompression, DirectStorage and sampler feedback streaming. The host queue tests one component.
+* [Public GDK](https://github.com/microsoft/GDK) distinguishes console GDKX access. No console SDK, keys, firmware or OS are included. Public APIs establish no console boot rights or compatibility.
+
+
+## Milestone 2 • x86-64
+
+See vm64.hpp and milestone64-results.txt. Each mode starts a fresh WHP partition. These 0BSD guest instruction arrays are embedded with assembly comments. WHP enters long mode directly with CR0.WP and EFER.NXE set. No firmware, guest bootloader or OS is involved.
+
+| Mode | Verification |
+|---|---|
+| long64 | Four-level paging with CR3 at 0x1000. Guest VA 0x8000 maps to RX GPA 0x5000. A 64-bit store via VA 0x9000 reaches RW/NX GPA 0x6000. |
+| protect | Deliberately relax guest PTEs in this test only. Verify WHP rejects a code write and execution from data at the expected physical addresses. The host skips the blocked write. |
+| smp | Two host threads run two VPs in one partition. Each writes a unique 64-bit result and performs 10,000 locked increments at VA 0x9010. The host checks both results and the shared sum after joining. |
+| devices | Byte IN from 0xEA returns 41. Byte OUT to 0xE9 updates a one-byte mailbox. The guest adds one between operations. OUT to 0xEB terminates the test as an expected rejection. No physical I/O forwarding. |
+
+The page walker needs writable backing for the four translation pages at GPAs 0x1000 through 0x4fff. They are NX and absent from the initial guest virtual map. A privileged guest controls its own translations. WHP physical permissions remain the isolation boundary. Tests cover fixed programs only. CTest has a 10-second timeout per guest. Standalone execution uses the per-run watchdog below.
+
+
+## Milestone 3
+
+Run the modes individually with build/Release/xsx.exe followed by the mode name. The default runs each in a fresh partition. See milestone3-results.txt for the Alienware Release run. The fixed guest instruction arrays in vm64.hpp use the same 0BSD license as Milestone 2.
+
+* **eight** launches eight WHP processors on eight host threads with local xAPIC enabled. Explicitly clearing startup suspend lets each VP start at the prepared 64-bit entry point. Each writes a distinct signature and exits via port 0xE9. This bypasses INIT/SIPI startup. WHP rejected the activity register in non-APIC partitions, so those omit it.
+* **apic** maps local APIC registers at VA 0xB000 (physical 0xFEE00000). One VP programs a one-shot timer with initial count 100000. Vector 64 enters a guest interrupt gate, increments a counter, issues EOI and returns via IRETQ. Normal code signals completion via OUT. The test requires exactly one tick. No timing accuracy guarantee.
+* **paging** exposes the leaf table at VA 0xA000. The guest installs a PTE for VA 0xB000, reloads CR3, writes 0x42, changes the physical target, issues INVLPG and writes 0x77. The host checks both physical pages. Initial tables remain host-built.
+* **displaydisk** uses the RW/NX page at VA 0x9000 as a shared buffer. Byte OUT to 0xD0 writes its first 512 bytes to RAM sector AL. OUT to 0xD1 reads it back. Only sectors 0–7 exist. OUT to 0xD2 copies the page into a 32 by 32 offscreen ARGB8888 front buffer with 128-byte rows. The guest writes sector 3, clears the buffer, reads it back and tiles it. The host verifies all pixels and rejects sector 8. Both devices are transient and have no host disk or display passthrough.
+* **watchdog** spins indefinitely until WHP reports cancellation at a nominal 50 ms deadline. watchdog.hpp wraps every VP run including the original real-mode guest. The default is two seconds per entry, with repeated cancellation attempts and a separate ten-second CTest timeout. This cannot terminate a stalled host driver or bound an unlimited sequence of exits.
+
+## Milestone 4 • Unified eight-processor boot
+
+The guest is an original 0BSD teaching OS in kernel.cpp. CMake assembles it into build/kernel.bin and embeds the text section in the host. It has two cooperative kernel tasks with private stacks, a page fault handler, an interrupt handler and seven secondary workers. It runs one frame and exits. There is no shell, user mode, general-purpose loader, firmware or third-party OS distribution.
+
+    .\build\Release\xsx.exe boot
+    .\build\Release\xsx.exe show
+    .\build\Release\xsx.exe reject
+
+Both boot and show create two independent WHP partitions in sequence and require the second disk counter to be one higher. Show displays the second frame for about four seconds. Reject checks an unsupported fault and reserved or out-of-range disk requests. These tests supplement the Milestone 3 exercises.
+
+1. The host supplies initial tables and starts only the BSP in long mode at 0x8100. A supervisor write to unmapped VA 0xC000 enters vector 14. The handler checks CR2 and error code 2, maps an NX page at GPA 0x7000, invalidates the translation and returns to retry. A write to 0xD000 in reject goes to the fatal port 0xEF.
+2. The BSP broadcasts xAPIC INIT and SIPI vector 5. APs start in real mode at physical 0x5000 and enable long mode themselves. Each chooses its stack by local APIC ID. Once the online mask reaches 0xFE, the BSP sends vector 0x41 to the seven APs. Each acknowledges with EOI and renders a band. Startup uses a fixed pause loop suited to this WHP experiment. CPU IDs 0–7 are assumed.
+3. The storage task uses byte OUT 0xD1 for a read and 0xD0 for a write. The host accepts sector 1 in this fixed sequence and exchanges 512 bytes at 0x1C000. disk.hpp reserves sector zero for the image signature. The 64 KiB xsx.exe.m4.disk beside the executable persists until the build directory is removed. Writes are flushed. Keep this directory writable and trusted. Tests increment the counter. No guest-selected file paths or physical disks are exposed.
+4. The BSP display task renders band zero and waits for the other seven. OUT 0xD2 signals a 64x64 RGBA8 frame at 0x18000. The host checks every pixel against the expected bands, copies the frame to a DX12 swap-chain buffer, verifies GPU readback and calls Present. Port 0xE9 ends each VP. This is a single-frame test with host-side presentation.
+
+## Milestone 5 • Direct Linux boot
+
+    .\build\Release\xsx.exe linux
+    .\build\Release\xsx.exe linux-preview
+    .\build\Release\xsx.exe linux-show
+
+The first command runs a hidden 60-frame regression with synthetic input. The second opens a four-second preview. The third opens an interactive display for up to five minutes. Use the arrow keys to move the crosshair, Space to change the accent color and Escape or close to finish. The view is drawn by the custom Linux PID 1. There is no shell, desktop distribution, network or host directory mount. The original default and boot commands still exercise the teaching OS. Use CTest for both implementations.
+
+### Boot contract
+
+linuxvm.hpp reads the locally installed C:\Program Files\WSL\tools\kernel directly. No WSL distribution or WSL service is launched. The supported bzImage is Linux 6.18.58.1-microsoft-standard-WSL2, 15,795,200 bytes, SHA-256 4845ac8718804c91f3b5cbb9c09c856732612af4e1729faf402f727b0f3285b6. A missing or updated image fails closed. Review the new setup header, offsets and boot requirements and retest before changing the pin. No kernel is bundled. See the [Linux x86 boot protocol](https://docs.kernel.org/arch/x86/boot.html) and [WSL kernel sources](https://github.com/microsoft/WSL2-Linux-Kernel).
+
+One WHP virtual processor enters long mode with 512 MiB of private committed RAM, an identity map, GDT, boot_params at 0x10000, E820 entries, command line at 0x20000, compressed payload at 16 MiB and initrd at 384 MiB. The loader skips the pinned 16 KiB setup area and enters at payload + 512 with RSI pointing at boot_params. This is a direct loader for one exact kernel. image.rs builds a deterministic newc archive with a freestanding statically linked /init built from init.cpp. PID 1 reports its getpid syscall result through CPUID leaf 0x58535835 at CPL 3. The test also requires nanosleep, disk and display completion.
+
+### Interrupts and devices
+
+* Linux runs in legacy PIC mode. A host thread requests a nominal 4 ms tick. IRQ0 is coalesced and delivered through the WHP interrupt window at vector 0x30 when unmasked. A specific EOI clears the in-service flag. This is a partial PIC and timer implementation. The separate eight-vCPU boot now uses asynchronous disk workers that stage one sector and send xAPIC vectors 0x42 and 0x43 to processor zero. Its guest handlers acknowledge both before proceeding.
+* The Linux userspace driver exchanges 32-bit words through the private CPUID leaf. Commands 2 and 3 start a write or read, 4 polls completion, 0x100–0x17f fill a staging block and 0x200–0x27f retrieve it. asyncdisk.hpp allows one outstanding 512-byte request with a maximum of 16 completions. The test writes sector 7 of xsx.exe.linux.disk, clears the staging buffer and checks all 128 words on readback. It also tests reserved, out-of-bounds and busy responses. The 64 KiB image is local to the executable directory and separate from xsx.exe.m4.disk. Both are disposable research images. No host disk passthrough or Linux block driver is present.
+* Command 6 presents a page-aligned 320×180 RGBA8 frame. scanout.hpp walks readable guest pages while the sole VP is stopped, bounds every physical address, stages the pixels through host memory and verifies GPU readback before DXGI Present. It returns only allowlisted window key messages. Command 7 reports cursor position. The regression posts a Right Arrow message to this window and verifies movement from 160 to 164. No physical keystroke was required. This is a custom userspace interface, separate from PS/2 and VMBus graphics.
+
+### Isolation and remaining limits
+
+The Linux runner applies a one-process Windows job and 2 GiB process commit cap, blocks child creation and remote/low-integrity image loading, and disables token privileges. Virtual RAM is non-executable on the host. Linux controls guest page permissions inside the WHP read/write/execute RAM mapping. The guest has no arbitrary filename or host pointer API. The VP loop limits exits, serial output and elapsed time. Headless runs have a 25-second deadline and a 50-second CTest guard. Visible runs have a 330-second outer deadline. Host driver stalls can still block standalone execution. The process retains ordinary user file permissions. Keep the working directory and binaries trusted. This is not a sandbox for arbitrary untrusted operating systems.
+
+The Linux serial log includes failed fast TSC calibration, missing RTC, i8042 and DXG/VMBus probes. Boot uses the WHP TSC frequency and custom devices. This single-vCPU profile retains its original device interfaces. See Milestone 6 for the separate SMP shell and disk path. No authorized Xbox boot environment was used. Xbox OS and game compatibility remain unverified.
+
+### Alienware verification
+
+milestone5-results.txt records all 16 CTest cases. The Linux test completed 60 readback-verified frames with 59 changes, two disk completions, one synthetic key and 152 acknowledged interrupts. A separate linux-preview run completed 240 frames with 239 changes and 333 acknowledged interrupts in the four-second display interval. These measurements describe this synthetic workload only.
+
+
+
+
+## Series X research profile
+
+    .\build\Release\xsx.exe --xbox
+    .\build\Release\xsx.exe --xbox --iso "D:\Lab Media\test.iso"
+
+The first command runs an embedded x64 fixture. The second first reads up to 32 sectors starting at LBA 16 via the bundled DirectStorage SDK. Rust checks ISO 9660 and UDF recognition markers and reports an El Torito marker. This is a bounded signature scan. It cannot determine bootability or authenticate media. The first four descriptor bytes enter the test as data. No external code executes. Use local regular images from trusted sources. Tests used synthetic media only.
+
+The local ID file is created alongside the executable and needs a writable directory. Eight WHP vCPUs run sequential arithmetic checks against a shared NX page. The fixture maps a research-only 16 GiB guest physical window at 4–20 GiB, above the PCI hole. First access to each of eight selected data pages triggers a WHP exit and a 4 KiB allocation. Rust rejects out-of-range and execute requests. The harness services one fault per VP and commits 32 KiB in total. This tests addressing and permissions, not full working-set performance. The host verifies D3D12 results using the existing AcceleratedDisplay compute queue. Its Linux accelerator label identifies reused code. No Linux kernel starts in this mode.
+
+### Linux assumptions in the baseline
+
+* linuxvm.hpp pins the WSL kernel by size and hash. Guest physical RAM starts at zero with a single RWX WHP mapping of 512 MiB or 1 GiB. E820 advertises low RAM below 0x9f000 and high RAM from 0x100000. CR3 points at 0x1000, followed by tables at 0x2000 and 0x3000 with 2 MiB identity mappings. GDT is at 0x4000, boot parameters at 0x10000, command line at 0x20000, stack at 0x90000 and SMP ACPI root at 0xe0000. Linux enters at 0x01000200 with RSI pointing at boot parameters. The initramfs begins at 0x18000000.
+* EFER MSR 0xc0000080 controls long mode and NX. The long-mode setup uses 0xd00. The APIC test uses IA32_APIC_BASE 0x1b with 0xfee00900 and xAPIC MMIO at 0xfee00000. No console security MSRs are implemented.
+* The private CPUID leaf 0x58535835 requires CPL 3. Single-CPU RCX commands 1–7 report PID, write, read, poll, finish, update the framebuffer and acknowledge cursor movement. Commands 0x100–0x17f and 0x200–0x27f transfer words to and from a sector buffer. AsyncDisk uses a 64 KiB file with one outstanding request and data sectors 1–127.
+* SMP RCX 6 terminates. accelerated.hpp handles 0x7100 affine compute, 0x7101 scene rendering, 0x7102 shutdown and 0x7103 matrix multiplication. RBX addresses a 640×360×4 guest buffer and RDX carries parameters. WHvTranslateGva checks pages in the 1 GiB guest. D3D12 executes fixed host shaders, waits on a fence and copies readback into guest pages. No guest GPU command stream is accepted.
+* PCI configuration uses 0xcf8/0xcfc. VirtioBlock at 00:01.0 uses I/O BAR0 0xc000 and IRQ5 with a 64 MiB payload behind a private 4 KiB header. VirtioNet at 00:02.0 uses I/O BAR0 0xc100 and IRQ6 on an isolated network. Queue capacity is 128. COM1 uses 0x3f8 and IRQ4. The memory fixture exposes no PCI devices. The media fixture uses the existing VirtIO block queue directly.
+
+### Compatibility blockers
+
+[Series X specifications](https://www.xbox.com/en-us/consoles/xbox-series-x) describe unified memory and custom hardware. The 10 and 6 GiB budgets are descriptive. WHP exposes host x64 behavior. Zen 2 fidelity, RDNA 2 registers, native command submission, GPU passthrough, bandwidth simulation, NVMe and Velocity decompression remain unimplemented. [Secure Boot](https://learn.microsoft.com/en-us/windows-hardware/design/device-experiences/oem-secure-boot) requires trusted firmware and [HVCI](https://learn.microsoft.com/en-us/windows/security/hardware-security/enable-virtualization-based-protection-of-code-integrity) requires a configured virtualization security environment. No verified console firmware, device identity, encrypted package specification or authorized boot environment was supplied. The [public GDK](https://github.com/microsoft/GDK) does not supply this project with those components.
+
+There is no Windows or Xbox installer boot path, Xbox account or Store integration, attestation, entitlement verification, game installation, live KD transport, library mount, ISO installer or Hyper-V appliance. No game has been tested. The [Xbox skill](plugins/xbox/skills/xbox/SKILL.md) describes separate lab workflows. Build outputs require the DirectStorage DLLs. Host code uses C++23 and Rust, with inline assembly for x86 entry and interrupts and HLSL for shader execution.
+
+
+### Series X update media
+
+    .\build\Release\xsx.exe --xbox --osu .\build\OSU1.zip
+    .\build\Release\xsx.exe --xbox --osu-test .\build\OSU1.zip
+
+Use an unmodified [Microsoft OSU1 archive](https://www.xbox.com/xboxone/osu1). The [console instructions](https://support.xbox.com/en-US/help/hardware-network/console/offline-system-update) assume a functioning Xbox Startup Troubleshooter and an NTFS USB drive. The OSU2/OSU3 decision tree applies only to original Xbox One hardware.
+
+The first command inspects the final 64 KiB for a single-volume ZIP or ZIP64 directory without an archive comment. It requires the current Series X filename pattern, up to 512 entries, and the ScarlettHost, system and updater XVD names. Exit 3 means missing or unsupported metadata. A recognized directory provides no proof of payload integrity, signature, or a bootable image.
+
+The second command also tests raw read-only transport. A host-prepared split queue lies in guest physical memory at 0x11000. Only 0x10000 through 0x13fff are eligible for device DMA. Four embedded WHP probes notify the device and read the status. The host compares the first and last sectors with independent reads including zero padding. The other two requests must reject an out-of-range read and a write. The automated xbox_media test uses the executable as sample data. No update contents are executed or installed. The ZIP is not an NTFS recovery drive. USB controller emulation, a trusted recovery environment, XVD mounting, OS servicing and Xbox services remain unresolved.
+
+### Local recovery test record
+
+The [public release notes](https://support.xbox.com/en-US/help/hardware-network/settings-updates/whats-new-xbox-one-system-updates) list 10.0.26100.9691 (xb_flt_2610ge.261201-2200) for December 9, 2026. This is a reference target. No installed OS build or archive-to-build mapping has been verified.
+
+The Microsoft OSU1 download tested locally was 6,323,186,046 bytes with SHA-256 1FF5DCD43CCB90BFE2FCE5C0944A8ACC80CDB560A1B8A77F06FF9480237C7325. The hash records this local copy only. 7-Zip tested 46 files totaling 6,411,440,128 bytes without errors. The WHP read-only probe matched the final partial sector starting at byte 6,323,185,664. Logs are in build/osu-hardware.log and build/osu-regression.log. These tests do not verify XVD signatures.
+
+### File-backed NTFS recovery media
+
+The optional Windows Rust tool recovery.rs consumes OSU1_ZipDrop/OSU1.zip. It checks the exact local SHA-256 listed above before unpacking. The tool creates a new 8 GiB raw NTFS volume under build, copies the complete $SystemUpdate directory through a temporary uncompressed WIM, extracts the files back from NTFS and compares each file byte-for-byte. It only publishes build/recovery.ntfs after all 46 match. Allow about 23 GiB of temporary free space. The output stays local. It contains Microsoft software and must not be included in source distributions.
+
+Prerequisites include Windows 7-Zip in its default Program Files directory, CMake, Rust and WSL Ubuntu. For Ubuntu 26.04 x64 prepare the tools in an empty build/ntfs-tools directory. In Ubuntu, from that directory, run the following commands without installing services.
+
+    apt-get download ntfs-3g libntfs-3g89t64 libfuse3-4 wimtools libwim15t64
+    for pkg in *.deb; do dpkg-deb -x "$pkg" local; done
+
+From a Windows terminal at the project root, run the following commands. The image builder requires a fresh stage directory name and refuses to overwrite an existing image. For an existing image run only the last command.
+
+    cmake --build build --config Release --target recovery_tool
+    .\build\recovery.exe
+    .\build\Release\xsx.exe --xbox --recovery-test build/recovery.ntfs
+
+The test checks a raw NTFS volume with 512-byte sectors, 4 KiB clusters, in-range MFT and mirror locations, and identical primary and backup boot sectors. It exercises read-only VirtIO requests from the fixed guest. It does not authenticate payloads or execute boot sectors. A raw NTFS volume is only the data layout for recovery. No partition scheme or Xbox USB enumeration has been verified. Xbox Startup Troubleshooter, the console firmware trust chain and a supported VM boot contract remain unavailable. The public Microsoft GDK describes game development and does not supply the missing boot environment.
+Local run with the pinned ZIP built an 8 GiB NTFS 3.1 volume. All 46 XVD files (6,411,440,128 bytes) matched after extraction back from the volume. WHP probes read offsets 0 and 8,589,934,080 and rejected writes and past-end reads. See build/recovery-hardware.log and build/recovery-regression.log. No Xbox recovery program ran.
+
+### Independent recovery loader and startup diagnostics
+
+    .\build\Release\xsx.exe --xbox --startup .\build\recovery.ntfs
+
+Run from the project root. This starts our embedded C++23 recovery stage on WHP vCPU 0. Rust checks the NTFS geometry and mirrored boot sector before attachment. The host sets up a read-only VirtIO device and a 1792 MiB non-executable transfer region. The guest creates requests, reads NTFS records, restores update sequence fixups, resolves updater.xvd, ScarlettHost.xvd and system.xvd under the root $SystemUpdate directory by parent reference, and stages them in separate regions. The host compares the complete bytes with SHA-256 digests calculated independently from the original ZIP. Only the built-in code runs.
+
+The parser targets this local image format. It supports 1 KiB file records and a contiguous MFT and up to eight non-sparse data runs per required file. It scans up to 512 records and rejects unsupported layouts. For the pinned archive the loader read three payloads in 540 requests, including both extents of system.xvd. See build/startup-evidence.txt and build/staged-regression.log. CMake includes recovery_startup when build/recovery.ntfs exists at configure time.
+
+Exit 0 means the diagnostic completed and all three payloads matched. Exit 3 indicates invalid geometry or backup sector. Exit 4 indicates guest filesystem or disk failure. Exit 5 indicates a payload mismatch. Exit 6 indicates a run budget violation. Other host failures return 1. Use a fresh verified recovery volume for media errors. Do not apply this diagnostic image to physical drives.
+
+The SHA-256 check identifies known files. It does not authenticate Microsoft signatures, mount the XVD, initialize the console trust chain or provide an authorized executable entry point. No OS installation, Xbox sign-in or game launch occurred.
+
+This workspace uses XSX_STAGE=ON. The default build writes build/candidate/Release. Use cmake --build build --config Release --target publish to run CTest and then publish the executable and runtime files to build/Release. The recovery image must exist at configure time for the full staging test. The public executable has no authorized XVD execution or Xbox OS handoff.
+
+### Windows trust provider check
+
+Build the optional C++23 tool with `cmake --build build --config Release --target trust_probe`. Pass ordinary local file paths to `build/Release/trust_probe.exe`. This utility uses CryptSIPRetrieveSubjectGuid followed by offline Authenticode verification if a provider recognizes the file. It cannot grant console trust. Exit 1 indicates a lookup or verification failure, and 2 indicates an invalid input.
+
+On this Alienware, ntoskrnl.exe returned success. The three files extracted directly from the pinned OSU1 ZIP matched the guest staging hashes. All returned TRUST_E_SUBJECT_FORM_UNKNOWN (0x800B0003) during provider lookup. Signature verification never ran for the XVDs. No conclusion about their signature validity follows. See build/trust-probe.log. A trusted Xbox-specific loader and the authorized VM boot interface remain missing.
+
+### Independent XVD integrity verifier
+
+The startup command validates the three staged OSU1 files with a Rust parser and Windows CNG SHA-256. The supported subset is the observed dynamic encrypted XVD v3 layout with a hash tree starting at page 3 and no embedded XVD or mutable pages. The full-file SHA-256 pins remain mandatory. The verifier checks the top page against the header root, child hash pages against their parent entries and every stored data page against its leaf. For this profile internal digest prefixes use 24 bytes and data digest prefixes use 20 bytes. Missing logical pages of sparse drives are not materialized. Raw payloads remain encrypted and non-executable.
+
+The implementation uses the community [XVD structures](https://github.com/emoose/xvdtool/blob/master/LibXboxOne/XVD/XVDStructs.cs), [hash tree reference](https://github.com/emoose/xvdtool/blob/master/LibXboxOne/XVD/XVDFile.cs) and [signature algorithm reference](https://github.com/emoose/xvdtool/blob/master/LibXboxOne/Crypto/HashUtils.cs). This profile is not a Microsoft specification.
+
+Optional diagnostic syntax for an independently authenticated public verification key follows.
+
+    .\build\Release\xsx.exe --xbox --startup build\recovery.ntfs --public-key <public.blob>
+
+Supply only a Windows CNG RSA-4096 public blob. No private key is needed. The optional comparison uses RSA-PSS with SHA-256, 32-byte salt and header bytes 512 through 4095. Exit 7 indicates an unsupported profile or failed tree check, 8 indicates key import failure and 9 indicates a failed signature comparison. Zero without a key means integrity checks only. The program never treats an arbitrary matching key as a trust anchor. The original signature profile has not been confirmed against an authenticated Microsoft verification key. Neither verification mode starts Xbox OS.
+
+Local testing matched 27,370 updater pages, 18,190 ScarlettHost pages and 388,110 system pages. A synthetic RSA test accepted a generated signature and rejected modified headers and signatures. The real updater failed comparison with an unrelated transient key as expected. See build/xvd-regression.log and build/startup-evidence.txt. An authorized XVD decryption and execution environment, verified boot chain and console service integration remain unavailable.
+
+### Recovery memory isolation
+
+After the fixed guest exits, C++ snapshots the loaded file descriptors. Rust rejects zero sizes, unaligned ranges, overflow, slot overlap and ranges that include the control area. The host disables the VirtIO queue, closes the device handle and removes the entire transfer mapping. It applies PAGE_READONLY to the backing storage. After full verification a fixed executable probe issues guest reads. For each unmapped data request Rust checks the 4 KiB page and its parent hashes up to the header root. WHP maps that single page read-only and resumes the interrupted load. The host checks the returned word, confirms a guest write fails on the mapped page and removes the mapping. Tests cover the first, middle and last stored data pages for each file and reject header access. This path returns encrypted storage bytes only. No payload is executable.
+The current stage ends after measurement and tears down the partition. It does not provide hardware attestation, decryption, a verified Microsoft signing identity, XVD mounting or an Xbox boot entry point. An authorized provider and its documented boot interface are still needed. The latest test logs are build/pager-regression.log and build/startup-evidence.txt.
+
+
+### Independent encrypted-page execution test
+
+    .\build\Release\xsx.exe --xbox --handoff-test
+
+C++ uses Windows CNG AES and Rust applies XTS masks for one complete 4096-byte data unit. The public test key is the byte sequence 00 through 1f. Unit 42 uses little-endian encoding. The fixed original guest is ten bytes followed by zero padding. The ciphertext SHA-256 was independently calculated with OpenSSL AES-128-XTS. Wrong key, wrong unit and three single-byte corruptions must fail the embedded plaintext digest check before mapping. The test grants guest read/execute permissions only to the pinned original code. Each of eight vCPUs returns its response to a fresh challenge via shared memory and port 0xe9.
+
+XTS provides confidentiality only. See https://csrc.nist.gov/pubs/sp/800/38/e/final. The hard-coded lab digest is a known-answer check, not console attestation. This test neither imports retail keys nor establishes the XVD data-unit mapping, key provisioning, firmware state or OS entry protocol. The separate --startup command continues to examine ciphertext without executing it. Logs are build/handoff-evidence.txt, build/handoff-regression.log and build/startup-evidence.txt.
