@@ -104,3 +104,6 @@ Refused request to bypass the trust check, force Ed25519 onto the Xbox XVD domai
 
 ## Baseline M22–M27
 Restored AGENTS.md, excluded scratch, retained one raw Ed25519 comparison fixture in keys. Root analysis files and the untracked reference private key are excluded. The C++ verify_tree function delegates to the same Rust xsx_xvd_tree implementation for staging and inventory. The original launcher stage order and all original signature tests are retained.
+
+## M27 v6 handoff
+Baseline 1a0e525. Native WHP diagnostics and research media preflight are uncommitted M27 changes. The first parallel test run hit a shared SSD lock. tools/check.ps1 now isolates m21_chain and all 42 tests passed on rerun. A fresh run emitted three research entry.taken events, 46 integrity records and SignatureUnchecked warnings. No ODK provided. No CIK, XTS, or Xbox entry. See ASSUMPTIONS.md and out/m27 folders. Close the live dashboard before rerunning the test suite to release the research SSD.

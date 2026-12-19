@@ -1,0 +1,4 @@
+A12. SPEC.md and the prior assumptions file were absent. A1–A11 are reserved. M27 follows the supplied v6 and v5 instructions. The local JSONL schema uses seq, time, kind, subject, status, reason and evidence. tools/check.ps1 checks the eight emitted kinds.
+A13. The header signature has no configured publisher verifier in this inventory. SignatureUnchecked is a per-file warning. Neither a stored-byte hash nor a diagnostic comparison authorizes execution.
+A14. No ODK is provisioned to the monitor. CikUnavailable(no_odk) records that absence for every package including updater.xvd. No unwrap, decryption or 2BL execution is inferred.
+A15. The M27 public interface uses typed decisions. Legacy CLI status codes remain for earlier tests. One entry.taken event represents eight distinct observed entries at the measured address of a research stage.

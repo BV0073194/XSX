@@ -6,6 +6,8 @@
 #include "boot_policy.hpp"
 #include "media_session.hpp"
 #include "telemetry.hpp"
+#include "diagnostics.hpp"
+#include "media_probe.hpp"
 #include "trust_provider.hpp"
 
 namespace m27
@@ -26,29 +28,30 @@ class AuthorizedHandoff
     unsigned totalEntries = 0;
     bool active = false;
     bool emit;
+    StageDiagnostics events;
 
   public:
     AuthorizedHandoff(unsigned activeEpoch, std::span<const BYTE> kernelFile, std::span<const BYTE> os,
                       std::span<const BYTE> services, const ResearchTrustProvider &provider, bool emitTelemetry = true)
         : epoch(activeEpoch), emit(emitTelemetry)
     {
-        session.seal(0, TrustDomain::ResearchEd25519, kernelFile);
-        session.seal(1, TrustDomain::ResearchEd25519, os);
-        session.seal(2, TrustDomain::ResearchEd25519, services);
-        receipts[0].emplace(provider.attest(0, TrustDomain::ResearchEd25519, kernelFile, true));
-        receipts[1].emplace(provider.attest(1, TrustDomain::ResearchEd25519, os, true));
-        receipts[2].emplace(provider.attest(2, TrustDomain::ResearchEd25519, services, true));
-        if (emit)
+        const std::array<std::span<const BYTE>, 3> images{kernelFile, os, services};
+        bool chainValid = true;
+        for (unsigned i = 0; i < images.size(); ++i)
         {
-            for (unsigned i = 0; i < 3; ++i)
-            {
-                char comp[16]{};
-                snprintf(comp, sizeof comp, "stage%u", i + 1);
-                Telemetry::emitState(TrustDomain::ResearchEd25519, comp, DecisionStatus::MediaVerified);
-            }
+            const auto domain = TrustDomain::ResearchEd25519;
+            const bool valid = provider.epoch == epoch && session.seal(i, domain, images[i]) &&
+                               verifyResearchMedia(i, images[i], epoch);
+            receipts[i].emplace(provider.attest(i, domain, images[i], valid));
+            chainValid &= valid;
+            states[i] = valid ? DecisionStatus::MediaVerified : DecisionStatus::SignatureInvalid;
+            if (emit)
+                events.transition(i, valid ? StageState::Verified : StageState::Denied);
         }
+        // A broken later stage blocks even the first transfer.
+        if (!chainValid)
+            receipts[0].reset();
     }
-
     PolicyDecision authorize(unsigned stage, std::span<const BYTE> bytes, TrustDomain targetDomain)
     {
         if (active || stage != next || stage >= receipts.size() || !receipts[stage])
@@ -63,11 +66,7 @@ class AuthorizedHandoff
         seen = 0;
         states[stage] = DecisionStatus::HandoffAuthorized;
         if (emit)
-        {
-            char comp[16]{};
-            snprintf(comp, sizeof comp, "stage%u", stage + 1);
-            Telemetry::emitState(targetDomain, comp, DecisionStatus::HandoffAuthorized, decision.reason);
-        }
+            events.transition(stage, StageState::Authorized);
         return decision;
     }
 
@@ -87,10 +86,7 @@ class AuthorizedHandoff
             active = false;
             states[stage] = DecisionStatus::ExecutionEntered;
             if (emit)
-            {
-                Telemetry::emitEntry(ExecutionEvidence{TrustDomain::ResearchEd25519, stage, 8, rip,
-                                                       DecisionStatus::ExecutionEntered});
-            }
+                events.transition(stage, StageState::Entered, rip);
             ++next;
         }
         return true;
@@ -99,7 +95,7 @@ class AuthorizedHandoff
     bool complete() const { return next == receipts.size() && totalEntries == 24; }
     unsigned entriesObserved() const { return totalEntries; }
     DecisionStatus status(unsigned stage) const { return states.at(stage); }
-    const AuthReceipt &receipt(unsigned stage) const { return *receipts.at(stage); }
+    const AuthReceipt &receipt(unsigned stage) const { return receipts.at(stage).value(); }
     const MediaSession &media() const { return session; }
 };
 } // namespace m27
