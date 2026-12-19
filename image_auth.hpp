@@ -46,7 +46,7 @@ inline AuthReceipt verify(span<BYTE> bytes, const xvd::PublicKey *comparison = n
     require(BCryptFinishHash(ctx.hash, digest.data(), 32, 0) == 0);
     unsigned pages{};
     unsigned status =
-        xbox::recovery_stage::xsx_xvd_tree(bytes.data(), bytes.size(), xbox::recovery_stage::pageHash, &pages);
+        xbox::recovery_stage::verify_tree(bytes.data(), bytes.size(), &pages);
     auto header = !comparison                                       ? Header::Unchecked
                   : comparison->matches(bytes.data(), bytes.size()) ? Header::DiagnosticMatch
                                                                     : Header::Rejected;

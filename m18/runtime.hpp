@@ -7,8 +7,43 @@
 #include "../m19/platform.hpp"
 #include "../m20/loader.hpp"
 #include "../m21/platform.hpp"
+#include "../m27/handoff.hpp"
 namespace m18
 {
+// Session-local measurements from the authenticated research SSD.
+// Each stage is consumed once, after all VPs reached its predecessor.
+class Handoff
+{
+    const array<m17::Digest, 3> expected;
+    unsigned next = 0, seen = 0;
+    bool active = false;
+
+  public:
+    Handoff(span<const BYTE> kernelFile, span<const BYTE> os, span<const BYTE> services)
+        : expected{digest(kernelFile), digest(os), digest(services)} {}
+    bool begin(unsigned stage, span<const BYTE> bytes)
+    {
+        if (active || stage != next || stage >= expected.size() || digest(bytes) != expected[stage])
+            return false;
+        active = true;
+        seen = 0;
+        return true;
+    }
+    bool observed(unsigned stage, unsigned vp)
+    {
+        if (!active || stage != next || vp >= 8 || (seen & (1u << vp)))
+            return false;
+        seen |= 1u << vp;
+        if (seen == 0xff)
+        {
+            active = false;
+            ++next;
+        }
+        return true;
+    }
+    bool complete() const { return next == expected.size(); }
+};
+
 struct Runtime
 {
     m21::Hardware hardware;
@@ -26,10 +61,27 @@ struct Runtime
           chain(mode != m20::Mode::Legacy)
     {
     }
-    U64 boot()
+    U64 boot(m27::AuthorizedHandoff *handoff = nullptr)
     {
         vector<BYTE> file(sizeof lab::payload);
         ssd.f.transfer(SSD::system, file.data(), DWORD(file.size()));
+        auto bindStage = [&](unsigned stage, span<const BYTE> bytes) {
+            if (handoff && !handoff->begin(stage, bytes))
+            {
+                printf("REJECT Research stage %u changed or out of order before mapping\n", stage + 1);
+                return false;
+            }
+            return true;
+        };
+        auto observed = [&](unsigned stage, unsigned vp, U64 rip) {
+            if (!handoff)
+                return;
+            require(handoff->observed(stage, vp, rip));
+            if (vp == 7)
+                printf("BOUND %u 8 verified processors reached the measured stage\n", stage + 1);
+        };
+        if (!bindStage(0, file))
+            return 0;
         auto image = manager.stage(file, version);
         require(image.has_value());
         puts("AUTH Ed25519 chain and PE verified from SSD");
@@ -82,7 +134,10 @@ struct Runtime
         {
             p.enter(i, image->entry, abi);
             if (extended)
+            {
                 m19::stepEntry(p, i, image->entry);
+                observed(0, i, image->entry);
+            }
         }
         if (chain)
         {
@@ -134,6 +189,9 @@ struct Runtime
                     require(p.report(0) == m20::authorize);
                     require(*reinterpret_cast<unsigned *>(p.vm.ram + m19::irq + 12) == head);
                     printf("STORAGE %u interrupt completions\n", head);
+                    // All VPs are stopped until the loader copies and verifies this buffer.
+                    if (!bindStage(1, {p.vm.ram + m20::staging, sizeof(m20::Package)}))
+                        return 0;
                     if (!m20::authorizePage(p, *live))
                     {
                         require(!live->approval && !reinterpret_cast<U64 *>(p.vm.ram + 0x4000)[m20::entry / page]);
@@ -152,7 +210,10 @@ struct Runtime
         if (chain)
         {
             for (unsigned i = 0; i < 8; i++)
+            {
                 m20::observe(p, i);
+                observed(1, i, m20::entry);
+            }
             puts("HANDOFF All eight VPs reached stage two");
         }
         if (gib)
@@ -170,6 +231,8 @@ struct Runtime
             }
             require(p.report(0) == m21::verify);
             require(*reinterpret_cast<unsigned *>(p.vm.ram + m19::irq + 12) == head);
+            if (!bindStage(2, {p.vm.ram + m20::staging, sizeof(m20::Package)}))
+                return 0;
             if (!m21::activate(p, *live))
             {
                 require(!reinterpret_cast<U64 *>(p.vm.ram + 0x4000)[m21::entry / page]);
@@ -179,7 +242,10 @@ struct Runtime
             }
             require(mode == m20::Mode::Live || mode == m20::Mode::Offline);
             for (unsigned i = 0; i < 8; i++)
+            {
                 m21::observe(p, i);
+                observed(2, i, m21::entry);
+            }
             hardware.discover(p, ssd, head);
             ssd.save(live->boots);
         }

@@ -2,6 +2,7 @@
 from pathlib import Path
 from queue import Queue, Empty
 from datetime import datetime, timezone
+import sys
 import json
 import subprocess
 import threading
@@ -10,20 +11,29 @@ import tkinter as tk
 from tkinter import ttk
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "build/m21"
+handoff = "--handoff" in sys.argv
+dual = handoff or "--dual" in sys.argv
+provider = dual or "--provider" in sys.argv
+if dual:
+    sys.path.insert(0, str(ROOT))
+    from m26.diagnostics import probe
+    comparison = sys.argv[sys.argv.index("--public-key")+1] if "--public-key" in sys.argv else None
+OUT = ROOT / ("build/m27" if handoff else "build/m26" if dual else "build/m25" if provider else "build/m21")
 OUT.mkdir(exist_ok=True, parents=True)
-EXE = ROOT / "build/candidate/Release/xsx.exe"
-if not EXE.exists():
-    EXE = ROOT / "build/Release/xsx.exe"
+# Follow CMake's active build mode even when an older candidate is on disk.
+cache = ROOT / "build/CMakeCache.txt"
+staged = ("XSX_STAGE:BOOL=ON" in cache.read_text(encoding="utf8", errors="replace").splitlines()
+          if cache.is_file() else (ROOT / "build/candidate/Release/xsx.exe").exists())
+EXE = ROOT / ("build/candidate" if staged else "build") / "Release/xsx.exe"
 bg, panel, pad = "#09121c", "#122234", "#1b3246"
 ink, dim, mint, blue, amber, red = "#f4f8ff", "#a8c0d6", "#60ebc1", "#87caff", "#ffce80", "#ff9595"
 win = tk.Tk()
-win.title("XSX-VM    /    21    /    Live compatibility")
+win.title("XSX | Milestone 27 | Authenticated handoff" if handoff else "XSX | Milestone 26 | Authentication" if dual else "XSX | Milestone 25 | Research provider" if provider else "XSX-VM    /    21    /    Live compatibility")
 win.configure(bg=bg, padx=20, pady=14)
 win.resizable(False, False)
 events = Queue(32)
 child = action = last = frame = None
-values, pages, tabs, cores, inventory, pins = {}, {}, {}, {}, {}, {}
+values, pages, tabs, cores, inventory, pins, m27_states = {}, {}, {}, {}, {}, {}, {}
 entries = [set(), set(), set()]
 style = ttk.Style()
 style.theme_use("clam")
@@ -82,15 +92,15 @@ def show(name):
 
 head = tk.Frame(win, bg=bg)
 head.pack(fill="x", pady=(0, 10))
-label(head, "XSX-VM   /   21", 12, mint, True).pack(side="left", padx=(0, 22))
-label(head, "Platform compatibility", 19, ink, True).pack(side="left")
+label(head, "XSX-VM   /   27" if handoff else "XSX-VM   /   26" if dual else "XSX-VM   /   25" if provider else "XSX-VM   /   21", 12, mint, True).pack(side="left", padx=(0, 22))
+label(head, "Authenticated handoff" if handoff else "Live authentication" if dual else "Research execution provider" if provider else "Platform compatibility", 19, ink, True).pack(side="left")
 state = label(head, "STARTING", 11, amber, True)
 state.pack(side="right")
 nav = tk.Frame(win, bg=bg)
 nav.pack(fill="x", pady=(0, 12))
 area = tk.Frame(win, bg=bg, width=1120, height=564)
 area.pack()
-for name in ("Overview", "Hardware", "Processors", "Recovery", "Trace"):
+for name in ("Overview", "Hardware", "Processors", "Recovery", "Trace") + (("Authentication",) if dual else ()):
     pages[name] = tk.Frame(area, bg=bg)
     pages[name].place(x=0, y=0, relwidth=1, relheight=1)
     tabs[name] = button(nav, name, lambda n=name: show(n))
@@ -99,6 +109,18 @@ ram = ttk.Combobox(nav, values=("4 GiB", "8 GiB", "16 GiB"), width=8, state="rea
 ram.current(0)
 ram.pack(side="right", pady=3)
 label(nav, "RAM on next restart", 10, dim).pack(side="right", padx=10)
+if dual:
+    lab = box(pages["Authentication"], "ED25519    /    SIGNED RESEARCH SSD", 0, 0, 1120, 190)
+    for key in ("labcheck","kernelcheck","oscheck","servicecheck"):
+        field(lab,key,11,True)
+    rsa = box(pages["Authentication"], "RSA-4096 PSS    /    SEPARATE READ-ONLY RECOVERY PROBE", 0, 202, 1120, 205)
+    for key in ("selftest","isolation","headers","failure"):
+        field(rsa,key,11,True)
+    policy = box(pages["Authentication"], "EXECUTION DECISION", 0, 419, 1120, 145)
+    field(policy,"decision",12)
+    if handoff:
+        field(policy, "m27summary", 10, True)
+    label(policy,"A supplied public key is for comparison only. Research keys cannot authorize Xbox execution.",11,dim).pack(fill="x")
 view = pages["Overview"]
 display = box(view, "01    /    GUEST DISPLAY     ·     SIGNED SYSTEM SERVICES", 0, 0, 670, 442)
 screen = tk.Canvas(display, width=640, height=360, bg=bg, highlightthickness=0)
@@ -189,6 +211,9 @@ button(foot, "Restart", lambda: stop("restart")).pack(side="right", padx=10)
 
 
 def consume(proc):
+    if dual:
+        worker = threading.Thread(target=probe,args=(EXE,OUT,comparison,events),daemon=True)
+        worker.start()
     try:
         with (OUT / "execution.log").open("a", encoding="utf8") as f:
             f.write(time.strftime("\n%Y-%m-%d %H:%M:%S\n"))
@@ -205,6 +230,8 @@ def consume(proc):
                     f.flush()
     finally:
         proc.stdout.close()
+        if dual:
+            worker.join()
         events.put((proc.wait(), None))
 
 
@@ -216,14 +243,18 @@ def launch():
         t.delete(*t.get_children())
     for i in range(8):
         processors.item(str(i), values=[i])
-    for collection in (*entries, pins, cores, inventory):
+    for collection in (*entries, pins, cores, inventory, m27_states):
         collection.clear()
     for item in values.values():
         item.config(text="—", fg=dim)
+    if dual:
+        put("availability","RSA-PSS   /   checking…",blue)
+        put("selftest","Synthetic RSA-PSS control running",blue)
+        put("headers","XVD comparison pending",blue)
     state.config(text="STARTING", fg=amber)
     note.config(text="Opening the virtual SSD…")
     try:
-        child = subprocess.Popen([str(EXE), "m21-stream", ram.get().split()[0]], cwd=ROOT,
+        child = subprocess.Popen([str(EXE), "m27-stream" if handoff else "m25-stream" if provider else "m21-stream", ram.get().split()[0]], cwd=ROOT,
                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                  creationflags=subprocess.CREATE_NO_WINDOW)
     except OSError as exc:
@@ -251,12 +282,57 @@ def render(text, data):
     tag, *v = text.split()
     if tag != "FRAME":
         record(text)
+    if handoff and tag == "STATE":
+        domain, comp, status, *detail = v
+        m27_states[f"{domain}.{comp}"] = status
+        extra = ("  " + " ".join(detail)) if detail else ""
+        color = mint if status in ("HANDOFF_AUTHORIZED", "EXECUTION_ENTERED", "MEDIA_VERIFIED") else amber if status in ("KEY_UNAVAILABLE", "SIGNATURE_MATCHED", "PUBLISHER_UNTRUSTED", "PLATFORM_UNAVAILABLE") else red
+        if domain == "RESEARCH" and comp in ("stage1", "stage2", "stage3"):
+            idx = int(comp[-1]) - 1
+            title = ("Kernel", "Research OS", "Services")[idx]
+            put(f"stage{idx}", f"{title:<12}  {status}", color)
+        if domain == "XBOX":
+            xbox_line = "  |  ".join(f"{k.split('.')[1].upper()}={val}" for k, val in sorted(m27_states.items()) if k.startswith("XBOX."))
+            put("m27summary", "XBOX: " + xbox_line, amber)
+            if comp == "publisher":
+                put("trust", f"{status} / {m27_states.get('XBOX.platform', 'PLATFORM_UNAVAILABLE')}", amber)
+            if comp == "signature":
+                put("availability", f"RSA-PSS   /   {status}{extra}", color)
+        (OUT / "handoff.json").write_text(json.dumps({"states": m27_states, "xbox_authorized": False}, indent=2), encoding="utf8")
+    if handoff and tag == "BOUND":
+        idx = int(v[0]) - 1
+        title = ("Kernel", "Research OS", "Services")[idx]
+        put(f"stage{idx}", f"{title:<12}  verified    8/8", mint)
+    if handoff and tag == "COMMITTED":
+        put("labcheck", "Authenticated handoff complete   /   3 measured stages   /   24 processor entries", mint)
+    if dual and tag == "VERIFY":
+        key, status = v
+        titles = {"selftest":"Synthetic RSA-PSS", "isolation":"Ed25519 key rejected by RSA importer",
+                  "headers":"XVD headers", "failure":"Probe failed"}
+        detail = {"UNCHECKED":"unchecked · no RSA key", "IMPORT_REJECTED":"key import rejected",
+                  "MISMATCH":"signature mismatch", "COMPARISON_MATCH":"match · identity unverified"}
+        color = mint if status=="PASS" else amber if status in ("UNCHECKED","COMPARISON_MATCH") else red
+        put(key, titles[key]+"   /   "+detail.get(status,status), color)
+        if key in ("headers","failure"):
+            put("availability","RSA-PSS   /   "+detail.get(status,status),color)
+    if dual and tag == "PROVIDER":
+        put("labcheck","All three pinned SSD packages verified before entry", mint)
+    if dual and tag == "DECISION":
+        put("decision", "Xbox handoff blocked   /   exit 10   /   publisher trust unavailable" if v[0]=="10" else "Media verification stopped",amber)
+    if provider and tag == "PROVIDER":
+        for idx in range(3):
+            put(f"stage{idx}", f"{idx+1}   SSD verified   /   waiting for entry", blue)
     if tag in ("ENTRY", "ENTER2", "ENTER3"):
         idx = ("ENTRY", "ENTER2", "ENTER3").index(tag)
         entries[idx].add(v[0])
         title = ("Kernel", "Research OS", "Services")[idx]
         n = len(entries[idx])
-        put(f"stage{idx}", f"{idx+1}   {title:<13}  {n}/8    0x{v[1]}", mint if n == 8 else blue)
+        if dual:
+            put(("kernelcheck","oscheck","servicecheck")[idx], f"{title:<16}  {n}/8 processors at 0x{v[1]}",mint if n==8 else blue)
+        if handoff:
+            put(f"stage{idx}", f"{title:<12}  entering    {n}/8", blue)
+        else:
+            put(f"stage{idx}", f"{title:<12}  signed   {n}/8  0x{v[1]}" if provider else f"{idx+1}   {title:<13}  {n}/8    0x{v[1]}", mint if n == 8 else blue)
     elif tag == "IMAGE":
         put("sha0", "Image   " + v[0][:42] + "…", blue)
     elif tag == "ROOT":
@@ -313,9 +389,9 @@ def render(text, data):
     elif tag == "DECISION":
         ok = v[0] == "10"
         put("pins", f"{sum(pins.values())} / 3 pinned digests matched", mint if ok else red)
-        put("trust", "Publisher trust unprovisioned" if ok else "Recovery check failed", amber if ok else red)
+        put("trust", "Exit 10   /   Publisher trust unprovisioned" if ok else "Recovery check failed", amber if ok else red)
         put("exec", "No Xbox OS entry observed", dim)
-        put("availability", "Firmware compatibility unknown", dim)
+        if not dual: put("availability", "XVD signatures unchecked   /   no key" if provider else "Firmware compatibility unknown", dim)
         put("reason", "No authorized executable handoff. Tree and digest matches only establish stored data integrity.", amber)
         for name, item in sorted(inventory.items()):
             result = "Matched" if not item["tree_status"] else f"Status {item['tree_status']}"

@@ -8,6 +8,11 @@ inline int pageHash(const BYTE *page, BYTE *out)
 {
     return BCryptHash(BCRYPT_SHA256_ALG_HANDLE, nullptr, 0, const_cast<BYTE *>(page), 4096, out, 32) == 0;
 }
+// Both boot staging and the inventory use media.rs::verify_pages on stored ciphertext.
+inline unsigned verify_tree(const BYTE *data, size_t bytes, unsigned *pages)
+{
+    return xsx_xvd_tree(data, bytes, pageHash, pages);
+}
 extern "C" unsigned xsx_sealed_range(UINT64, UINT64, UINT64, UINT64);
 inline constexpr const char *names[] = {"updater.xvd", "ScarlettHost.xvd", "system.xvd"};
 inline constexpr const char *pinnedHashes[] = {"ed3ba690dd80da8c690efa6f09279bcb6f61212c36eb6e59498bd94a141a4d4f",
@@ -213,7 +218,7 @@ inline int run(HANDLE file, UINT64 length, const wchar_t *publicKey)
                 cout << "Guest loaded $SystemUpdate/" << names[j] << ", record " << files[j].record << ", " << bytes
                      << " bytes, extents=" << files[j].extents << ". SHA-256 " << hash << endl;
                 unsigned pages{};
-                auto rc = xsx_xvd_tree(memory.ram + base + offsets[j], size_t(bytes), pageHash, &pages);
+                auto rc = verify_tree(memory.ram + base + offsets[j], size_t(bytes), &pages);
                 if (rc)
                 {
                     constexpr const char *reason[] = {"",
@@ -230,7 +235,9 @@ inline int run(HANDLE file, UINT64 length, const wchar_t *publicKey)
                 }
                 pageCounts[j] = pages;
                 cout << "XVD hash tree matched " << pages << " stored data pages." << endl;
-                if (publicKey && !key.matches(memory.ram + base + offsets[j], bytes))
+                const auto comparison = m26::verify(m26::XvdHeader{memory.ram + base + offsets[j], bytes},
+                                                    publicKey ? &key : nullptr);
+                if (comparison != (publicKey ? m26::Comparison::Match : m26::Comparison::Unchecked))
                 {
                     cerr << "Header signature did not verify against supplied key for " << names[j] << endl;
                     return 9;

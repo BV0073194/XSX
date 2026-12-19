@@ -11,3 +11,7 @@ target/
 .env
 firmware/windows/__pycache__/
 m17/__pycache__/
+
+__pycache__/
+scratch/
+*.diff

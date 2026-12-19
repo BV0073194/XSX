@@ -301,3 +301,32 @@ add_custom_command(OUTPUT m21/signed.inc
 target_sources(xsx PRIVATE "${PROJECT_BINARY_DIR}/m21/signed.inc")
 add_test(NAME m21_chain COMMAND xsx m21-test)
 set_tests_properties(m21_chain PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" TIMEOUT 270)
+if(EXISTS "${PROJECT_BINARY_DIR}/recovery.ntfs")
+ add_test(NAME m21_recovery_decision COMMAND "${CMAKE_COMMAND}" "-DAPP=$<TARGET_FILE:xsx>"
+  "-DMEDIA=${PROJECT_BINARY_DIR}/recovery.ntfs" "-DINVALID_KEY=${PROJECT_BINARY_DIR}/m21/lab-kernel.pub"
+  -P "${PROJECT_SOURCE_DIR}/m21/check_recovery.cmake")
+endif()
+add_executable(xsx_uefi m22/whp.cpp)
+target_compile_features(xsx_uefi PRIVATE cxx_std_23)
+target_link_libraries(xsx_uefi PRIVATE WinHvPlatform WinHvEmulation)
+
+if(EXISTS "${PROJECT_BINARY_DIR}/m22/fw.bin" AND EXISTS "${PROJECT_BINARY_DIR}/pe/sata.img"
+   AND EXISTS "${PROJECT_BINARY_DIR}/m22/edk/usr/share/OVMF/OVMF.fd")
+ add_test(NAME m22_desktop COMMAND xsx_uefi --smoke)
+ set_tests_properties(m22_desktop PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" TIMEOUT 90)
+endif()
+add_executable(xsx23 m23/whp.cpp)
+target_compile_features(xsx23 PRIVATE cxx_std_23)
+target_link_libraries(xsx23 PRIVATE WinHvPlatform WinHvEmulation)
+if(EXISTS "${PROJECT_BINARY_DIR}/m23/fw.bin" AND EXISTS "${PROJECT_BINARY_DIR}/pe/sata.img"
+   AND EXISTS "${PROJECT_BINARY_DIR}/recovery.ntfs" AND EXISTS "${PROJECT_BINARY_DIR}/m22/edk/usr/share/OVMF/OVMF.fd")
+ add_test(NAME m23_test_disk COMMAND python "${PROJECT_SOURCE_DIR}/m23/ssd.py" --smoke)
+ set_tests_properties(m23_test_disk PROPERTIES FIXTURES_SETUP m23disk)
+ add_test(NAME m23_desktop COMMAND xsx23 --smoke)
+ set_tests_properties(m23_desktop PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" TIMEOUT 90 FIXTURES_REQUIRED m23disk)
+endif()
+add_test(NAME m25_provider COMMAND xsx m25-test)
+add_test(NAME m27_handoff COMMAND xsx m27-test)
+set_tests_properties(m27_handoff PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" TIMEOUT 180)
+set_tests_properties(m25_provider m27_handoff PROPERTIES RESOURCE_LOCK research_ssd)
+set_tests_properties(m25_provider PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" TIMEOUT 180)

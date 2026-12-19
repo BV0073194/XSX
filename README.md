@@ -646,3 +646,93 @@ The suite injects corruption and a substituted key into the sector transfer
 without modifying the SSD, verifies no mapping is installed, boots with
 recovery detached, then performs two persistent boots. With the local
 recovery fixture present it requires 46 matching trees and three pinned hashes.
+
+## Milestone 21 — signed services and compatibility monitor
+
+Build the Release xsx target, then open run-m21.cmd. The launchers follow
+XSX_STAGE in build/CMakeCache.txt. The default starts a 4 GiB guest. Select
+4, 8 or 16 GiB and choose Restart to change the profile. build/m21 holds the
+image-specific GPT SSD, execution.log and the most recent completed
+readiness.json. An offline boot does not refresh the recovery report.
+
+A fourth GPT entry holds the independently signed 4 KiB system services
+program. The second stage parks the APs, reads the package through the lab
+storage queue, and asks the host to authenticate a private copy. Only after
+the Ed25519 and signed manifest checks pass does the host map an RX page
+at 0x130000 and separate stacks. WHP observes all eight entries and samples
+one return per frame. The signed guest draws to a 320 × 144 grid expanded to
+1280 × 720. Select Hardware for device and signer information, Processors
+for rotating register samples, Recovery for file digests, or Trace for events.
+
+The WHP profile uses 16 MiB of low backing plus a demand-paged bank starting
+at 4 GiB, in 2 MiB chunks. The guest tests each GiB window and the last word
+and allocates separate processor scratch pages. These are sampled checks,
+not an exhaustive RAM test. The lab PCI bus exposes a bridge, a storage
+controller and a framebuffer. It supports config reads, a single MSI-X
+storage route, an IRQ8 clock test through the I/O APIC, and guest reads
+of CPUID, APIC base, TSC and host-provided time. This is a direct WHP
+research boot with limited device models, not a general UEFI/PCIe machine.
+
+Run ctest --test-dir build -C Release --output-on-failure for regressions.
+m21_chain exercises corrupt and wrong-key inputs, recovery detached and
+persistent restarts. m21_recovery_decision checks xbox-boot with and without
+an invalid comparison key. Recovery staging success and publisher trust are
+separate outcomes. A staged XVD is not a PE executable. No provider supplies
+an authorized Xbox image. Exit 10 means execution remains withheld.
+
+## Milestone 22 — Native WHP Windows PE
+
+Run `run-m22.cmd` from this checkout after preparation. Close the dashboard to stop the VM. The view-only monitor shows the guest framebuffer, CPU position, port, disk reads and HPET interrupt count. The guest runs for up to one hour. One graphical instance is supported. No keyboard or mouse forwarding is implemented.
+
+### Preparation
+
+Tested on Windows x64 with Windows Hypervisor Platform enabled, Visual Studio C++, CMake, Python with Tk and Pillow, 7-Zip and WSL Ubuntu 26.04 with current apt indexes. From the repository root in PowerShell run
+
+```powershell
+.\firmware\prepare-winpe.ps1
+wsl -d Ubuntu -- sh m22/prepare.sh
+cmake -S . -B build -DXSX_STAGE=OFF
+cmake --build build --config Release --target xsx_uefi xsx
+ctest --test-dir build -C Release -R m22_desktop
+.\run-m22.cmd
+```
+
+Preparation downloads Ubuntu packages into temporary storage and copies the firmware and table bundle to build/m22. A stopped QEMU PC model supplies static ACPI, SMBIOS and E820 data through qtest. The running VM uses the project's own WHP partition, VP loop, device handlers and read-only VirtIO disk. OVMF runs from a private RAM copy. The PC profile supports one vCPU, 1536 MiB, a limited IOAPIC and HPET legacy comparator, PCI configuration and a linear graphics framebuffer. Use trusted lab media only. Windows PE boots from build/pe/sata.img. The desktop smoke test checks framebuffer colors and geometry alongside kernel activity, disk reads and interrupts. Confirm the prompt visually.
+
+The dashboard separately runs `xsx.exe xbox-boot build/recovery.ntfs` and records its output in build/m22/recovery.log. The recovery disk stays outside the WinPE VM. Missing recovery media affects this probe only. See build/m22/native.log for firmware serial output and WHP telemetry. A matched XVD hash tree does not authorize execution.
+
+## Milestone 23 — Interactive Windows PE on eight WHP processors
+
+Launch `run-m23.cmd` after preparation. Click the guest to type. The mouse uses relative PS/2 motion and two buttons. Once the command prompt appears, the drive check button types read-only commands to display the processor count, the two volume labels and the count of XVD files on D. The letters assume the original media layout. Run `wpeutil shutdown` inside the guest before closing the window to flush Windows filesystem caches. Closing the monitor directly cuts VM power.
+
+Use the Milestone 22 prerequisites, including the Windows PE preparation script. Supply the 8 GiB raw NTFS recovery volume at `build/recovery.ntfs`. The updated preparation script builds firmware tables for both processor counts. From the repository root run
+
+```powershell
+wsl -d Ubuntu -- sh m22/prepare.sh
+cmake -S . -B build -DXSX_STAGE=OFF
+cmake --build build --config Release --target xsx xsx23
+ctest --test-dir build -C Release -R m23_
+.\run-m23.cmd
+```
+
+The backend implements a limited two-port AHCI controller with MSI. The first launch creates an 8 GiB FAT32 SSD at `build/m23/internal.img`. Subsequent launches reuse it. The desktop test uses a separate test SSD. The recovery port presents a synthetic MBR, opens the original NTFS image read-only and keeps guest changes in a bounded 64 MiB RAM overlay. These changes disappear when the guest exits.
+
+Eight WHP workers share 1536 MiB of RAM and serialize device accesses. Kernel entry records which processors have executed at high virtual addresses. The framebuffer is 1280 × 800. The independent xbox-boot probe runs alongside the VM and writes build/m23/recovery.log. Its publisher trust decision is separate from the guest's ability to read files. Only use trusted lab images.
+
+## Milestone 24 — Xbox recovery handoff diagnostics
+
+Build the Release xsx target and run `run-m24.cmd` with build/recovery.ntfs present. The dashboard runs the synthetic RSA-PSS test, checks the lab public keys against the comparison-key importer, and invokes the existing WHP xbox-boot recovery path. The report and raw logs are under build/m24. Use `python m24/readiness.py --headless` for console output. Exit 10 means recovery staging completed and the publisher trust anchor is unavailable. Exit 1 means the probe encountered an error or unexpected evidence.
+
+The current XboxProvider has no authorized execution branch. Staging releases the guest buffers before evaluating the result. This diagnostic does not authenticate retail images or transfer control to an Xbox executable.
+
+## Milestone 25 — Signed research execution provider
+
+Build the xsx target, then launch run-m25.cmd. The provider prechecks the kernel policy and both signed, build-pinned stage packages from the exclusively held research SSD. The M21 runtime checks executable bytes again at load time. Hardware shows measurements and Trace shows per-processor entries. The M21 guest banner identifies the reused service payload. The recovery decision is independent of research authorization. See build/m25/execution.log and readiness.json.
+
+Run `python m25/header.py` to inspect the first page of system.xvd from build/recovery.ntfs via 7-Zip, or pass a standalone XVD path. This partial v3 layout exposes no signing-key ID or issuer. Signature presence alone cannot identify the publisher.
+
+## Milestone 26 — Live authentication diagnostics
+
+Build the Release xsx target and run `run-m26.cmd`. The Authentication tab reports signed research stages and a separate read-only XVD probe. The guest retains the M21 services banner. Ed25519 verification uses the build-pinned research releases. The synthetic RSA-4096 PSS control validates the verifier without authenticating any recovery image.
+
+Optionally pass a CNG RSA-4096 public blob to `run-m26.cmd` as its first argument. Only the separate three-package comparison uses this key. A comparison match grants no publisher trust. The live research inventory remains independent. See build/m26/authentication.json, comparison.log, readiness.json and execution.log. The isolation test expects the M21 Ed25519 key to fail the RSA importer.

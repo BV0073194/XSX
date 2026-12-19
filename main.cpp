@@ -190,39 +190,55 @@ void storage()
         Sleep(1);
     check(status->GetHResult(0));
     require(src == dst);
-    cout << "DirectStorage verify" << endl;
+    cout << "DirectStorage verified 64 KiB\n";
 }
-void gpu()
+#include "frame.hpp"
+void gpu(const BYTE *pixels = nullptr, bool visible = false)
 {
-    ComPtr<ID3D12Factory4> f;
-    check(D3D12CreateFactory(IID_PPV_ARGS(&f)));
-    ComPtr<ID3D12Device> device;
-    check(f->CreateDevice(nullptr, D3D_FEATURE_LEVEL_11_0, IID_PPV_ARGS(&device)));
-    cout << "D3D12 device " << device.Get() << endl;
-    ID3D12CommandQueue *queue = nullptr;
-    check(device->CreateCommandQueue({D3D12_COMMAND_LIST_TYPE_DIRECT}, IID_PPV_ARGS(&queue)));
-    ComPtr<ID3D12DescriptorHeap> heap;
-    check(device->CreateDescriptorHeap({1, D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, 0}, IID_PPV_ARGS(&heap)));
-    UINT64 handle = heap->GetCPUDescriptorHandleForHeapStart().ptr;
+    ComPtr<IDXGIFactory6> f;
+    check(CreateDXGIFactory2(0, IID_PPV_ARGS(&f)));
+    ComPtr<IDXGIAdapter1> a;
+    check(f->EnumAdapterByGpuPreference(0, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE, IID_PPV_ARGS(&a)));
+    DXGI_ADAPTER_DESC1 info{};
+    check(a->GetDesc1(&info));
+    require(!(info.Flags & DXGI_ADAPTER_FLAG_SOFTWARE));
+    wcout << info.Description << " VRAM MiB " << (info.DedicatedVideoMemory >> 20) << endl;
+    ComPtr<ID3D12Device> dev;
+    check(D3D12CreateDevice(a.Get(), D3D_FEATURE_LEVEL_12_0, IID_PPV_ARGS(&dev)));
+    D3D12_COMMAND_QUEUE_DESC qd{};
+    ComPtr<ID3D12CommandQueue> q;
+    check(dev->CreateCommandQueue(&qd, IID_PPV_ARGS(&q)));
+    ComPtr<ID3D12CommandAllocator> alloc;
+    check(dev->CreateCommandAllocator(qd.Type, IID_PPV_ARGS(&alloc)));
     ComPtr<ID3D12GraphicsCommandList> list;
-    check(device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, nullptr, nullptr, IID_PPV_ARGS(&list)));
-    ComPtr<ID3D12Resource> resource;
-    check(device->CreateCommittedResource({nullptr, D3D12_HEAP_TYPE_DEFAULT, D3D12_PAGE_PROPERTY_COMMITTED,
-                                              D3D12_CPU_PAGE_PROPERTY_UNKNOWN, D3D12_MEMORY_POOL_L0,
-                                              {8, 8, 1, 1}, 1, 1, 0.0f, D3D12_RESOURCE_FLAGS_NONE},
-                                          D3D12_CLEAR_TYPE::D3D12_CLEAR_TYPE_DEPTH_STENCIL,
-                                          {1.0f, 0}, IID_PPV_ARGS(&resource)));
-    D3D12_CPU_DESCRIPTOR_HANDLE heapHandle = heap->GetCPUDescriptorHandleForHeapStart();
-    list->ClearUnorderedAccessViewFloat(heapHandle, nullptr);
-    list->ResourceBarrier(1, &{D3D12_RESOURCE_BARRIER_DESC{
-        D3D12_RESOURCE_BARRIER_TYPE_TRANSITION,
-        D3D12_RESOURCE_BARRIER_FLAGS_NONE,
-        {resource.Get(), D3D12_RESOURCE_BARRIER_FLAG_NONE,
-         D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_UNORDERED_ACCESS}}});
-    list->ClearDepthStencilView(heapHandle, D3D12_CLEAR_FLAG_DEPTH, 0.0f, 0, nullptr);
-    ID3D12Fence *fence = nullptr;
-    check(device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&fence)));
-    ID3D12CommandQueue *lists[] = {list.Get()};
+    check(dev->CreateCommandList(0, qd.Type, alloc.Get(), nullptr, IID_PPV_ARGS(&list)));
+    if (pixels)
+        return presentFrame(f.Get(), dev.Get(), q.Get(), list.Get(), pixels, visible);
+    D3D12_HEAP_PROPERTIES hp{D3D12_HEAP_TYPE_DEFAULT};
+    D3D12_RESOURCE_DESC tex{D3D12_RESOURCE_DIMENSION_TEXTURE2D,
+                            0,
+                            256,
+                            256,
+                            1,
+                            1,
+                            DXGI_FORMAT_R8G8B8A8_UNORM,
+                            {1, 0},
+                            D3D12_TEXTURE_LAYOUT_UNKNOWN,
+                            D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET};
+    ComPtr<ID3D12Resource> rt;
+    check(dev->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &tex, D3D12_RESOURCE_STATE_RENDER_TARGET, nullptr,
+                                       IID_PPV_ARGS(&rt)));
+    D3D12_DESCRIPTOR_HEAP_DESC hd{D3D12_DESCRIPTOR_HEAP_TYPE_RTV, 1};
+    ComPtr<ID3D12DescriptorHeap> heap;
+    check(dev->CreateDescriptorHeap(&hd, IID_PPV_ARGS(&heap)));
+    auto handle = heap->GetCPUDescriptorHandleForHeapStart();
+    dev->CreateRenderTargetView(rt.Get(), nullptr, handle);
+    float color[] = {0, 1, 0, 1};
+    list->ClearRenderTargetView(handle, color, 0, nullptr);
+    check(list->Close());
+    ComPtr<ID3D12Fence> fence;
+    check(dev->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&fence)));
+    ID3D12CommandList *lists[] = {list.Get()};
     q->ExecuteCommandLists(1, lists);
     check(q->Signal(fence.Get(), 1));
     for (int i = 0; i < 5000 && !fence->GetCompletedValue(); i++)
@@ -242,6 +258,7 @@ void gpu()
 #include "kernel_loader.hpp"
 #include "m17/boot_manager.cpp"
 #include "m18/runtime.hpp"
+#include "m25/provider.hpp"
 
 int wmain(int argc, wchar_t **argv)
 try
@@ -282,6 +299,12 @@ try
         return milestone(mode);
     if (mode == "diagnostics")
         return testHypervisorDiagnostics();
+    if ((mode=="m25-stream" || mode=="m25-test" || mode=="m27-test" || mode=="m27-stream") && argc<=3) {
+        wstring_view size=argc==3?argv[2]:L"4";
+        unsigned gib=size==L"4"?4:size==L"8"?8:size==L"16"?16:0;
+        if(!gib) return 2;
+        return m25::start(mode=="m25-test" || mode=="m27-test", gib, mode.starts_with("m27"));
+    }
     if ((mode=="m21-stream" || mode=="m21-test") && argc<=3) {
         wstring_view size=argc==3?argv[2]:L"4";
         unsigned gib=size==L"4"?4:size==L"8"?8:size==L"16"?16:0;
@@ -304,29 +327,8 @@ try
         if (int rc = boot_probe::run())
             return rc;
         m17::Trace trace;
-        auto result = inspectXboxRecovery(argc>=3 ? argv[2] : L"build/recovery.ntfs",trace,XboxProvider{},
-                                   argc==5 ? argv[4] : nullptr);
-        if (result.state == RecoveryState::StagingVerified)
-        {
-            xvd::PublicKey key;
-            if (provisionXvdKey(argc>=3 ? argv[2] : L"build/recovery.ntfs", trace, key))
-            {
-                trace.log("[PASS] XVD public key extracted from recovery volume");
-                const BYTE *kernel = nullptr;
-                size_t size = 0;
-                if (loadKernel(argc>=3 ? argv[2] : L"build/recovery.ntfs", kernel, size))
-                {
-                    if (authenticateKernel(key, trace, kernel, size))
-                    {
-                        Machine64 vm;
-                        if (executeKernel(vm, kernel, size, trace))
-                        {
-                            trace.log("[PASS] Xbox OS kernel executing on all 8 VPs");
-                        }
-                    }
-                }
-            }
-        }
+        const auto result = inspectXboxRecovery(argc >= 3 ? argv[2] : L"build/recovery.ntfs", trace,
+                                                XboxProvider{}, argc == 5 ? argv[4] : nullptr);
         return result.exitCode();
     }
     if (mode == "scheduler" || mode == "all")

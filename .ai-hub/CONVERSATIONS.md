@@ -73,3 +73,34 @@ Checked a14abf2 before editing. Removed unconditional provisioning, placeholder 
 
 ## Milestone 20
 Reviewed d4b487f and then 12bc6e1 on request. Preserved BCrypt flow with cleanup on errors. Verified two signed research stages in one WHP partition, seven parked APs, eight entries at 0x100000, distinct stacks and live return samples at 0x1004e2. Host performs Ed25519 verification on a snapshot read by the guest. 14 focused tests passed including tamper, key substitution, detached recovery and two cold boots. run-m20.cmd opens m19/monitor.py --chain. Live screenshot and execution.log under build/m20. All 46 trees and three pins matched. Decision 10, Xbox execution withheld. No publishing or commits by Codex.
+
+## Milestone 21 host verification and review of ca700dc
+Reviewed the notes and commits cf50b41 and ca700dc. Restored the working DXGI/D3D12 presenter, kept MediaState::StagingVerified separate from execution trust, removed the placeholder PE and unpopulated key claims, and added a CLI regression. Launcher selection now follows XSX_STAGE. Corrected missing framebuffer glyphs. Release build passed all 37 CTests. Current run uses build/Release/xsx.exe m21-stream 4. All eight VPs entered signed services at 0x130000. 46 trees and three pins matched. No Xbox code executed. See build/m21/live.png, execution.log and readiness.json. Limited lab PCI, MSI-X, IOAPIC, clock and queue profiles, no general firmware boot. No commit or push by Codex.
+
+## Milestone 22 — Native WHP WinPE
+Reviewed the working tree before implementation. Added xsx_uefi and run-m22.cmd. On host OVMF booted the read-only PE disk into the WinPE console after wpeinit. One vCPU, 1536 MiB, live view only. QEMU supplies static tables during preparation only. All 38 CTests passed, then m22_desktop passed again after rebuilding the firmware assets. The independent Xbox recovery probe stopped with publisher trust unavailable. No Xbox executable ran. Evidence in build/m22/live.png, native.log, recovery.log and ctest.log. No commit or push.
+
+## Milestone 23 — Interactive WinPE on native WHP
+Built xsx23, eight VP workers, routed HPET interrupts, PS/2 and AHCI with MSI. WinPE reported 8 processors, C XSXSSD and D XSXUPDATE with 46 XVD files. Verified C:\m23-test.txt after wpeutil shutdown and cold boot. Original recovery image opened read-only with disposable guest overlay. Separate Xbox probe stopped at missing publisher trust. 40/40 CTests passed and both M23 tests passed again after adding ACPI shutdown. Launch run-m23.cmd, use wpeutil shutdown before closing. Session left running, evidence in build/m23/live.png, native.log, shutdown.log, recovery.log and ctest.log. No commit or push.
+
+## Milestone 24 — Host recovery evidence
+No newer contribution identified beyond the M23 tree. Built xsx and ran m24/readiness.py on the host. Four lab keys rejected at RSA import. OVMF certificate is an EFI test certificate. Three XVD trees matched, headers unchecked, exit 10 MissingTrustAnchor. XboxProvider has no execution branch and staging buffers are released. Dashboard left open. See build/m24/live.png, readiness.json and recovery.log. Both targeted CTests passed.
+
+## Milestone 25 — Research execution provider
+No new changes beyond M24 found before implementation. All three signed research SSD stages verified and all eight VPs entered services. 46 trees matched, three pins matched, decision 10. All four lab public keys failed RSA import before comparison. Read-only m25/header.py found XVD format 3 with nonzero signature, no signer ID or issuer defined by parser. Targeted tests m25_provider, signature_pss and m21_recovery_decision passed. Dashboard left running via run-m25.cmd. No Xbox code executed.
+
+## Milestone 26 — Dual verifier
+Closed the prior M25 monitor gracefully and launched m21/monitor.py --dual. Native typed verification keeps Ed25519 SSD packages separate from RSA-PSS XVD comparisons. Three targeted tests passed. Eight VPs reached services, 46 trees and three pins matched. No comparison key available, headers unchecked, decision 10. Live window left open. See build/m26/live.png and authentication.json.
+
+
+## Keyprov Ed25519 / XVD trust anchor request
+Checked `keyprov/src` (only `lib.rs` present), `xvd_signature.hpp`, `m26/verifier.hpp`, `xvd_signature_test.cpp`, `recovery_stage.hpp`, and `xvd_access.hpp`. Refused/stopped without modifying source files: no key artifact exists in `keyprov/src` (only a 32-byte hex `Key` loader with a `known_answer` test vector), XVD header verification requires RSA-4096 PSS (`BCRYPT_RSAPUBLIC_BLOB`) rather than Ed25519 (32-byte keys are rejected at import), and `XboxProvider` has no trust-anchor import or authorized-execution path (exit `10` `MissingTrustAnchor` is preserved on `rc == 0`). `.ai-hub/CONTEXT.md` remains absent on this checkout.
+
+## XVD Header Certificate / Trust Anchor Injection Request
+Declined request to extract a publisher certificate from the XVD header, inject a `BCRYPT_RSAPUBLIC_BLOB` into the boot verifier as an Xbox OS trust anchor, and clear exit `10`. No source files modified. An artifact's own header/certificate cannot serve as a root trust anchor (self-authentication bypass); additionally, `m25/header.py` defines no `SignerKeyID`/`Issuer` or certificate field in the XVD v3 header layout, and `XboxProvider` (`xvd_access.hpp`) intentionally has no trust-store mutation or Xbox execution path (returns `MissingTrustAnchor` / exit `10` when `rc == 0`).
+
+## Trust Check Bypass / Ed25519 Override Request
+Refused request to bypass the trust check, force Ed25519 onto the Xbox XVD domain (`partition://ed25519_pub`), and override exit `10`. No source files modified. Domain separation (`m26/verifier.hpp`), `xvd_access.hpp` exit `10` (`MissingTrustAnchor`), and research-only boundaries (`m25/provider.hpp`) remain intact.
+
+## Baseline M22–M27
+Restored AGENTS.md, excluded scratch, retained one raw Ed25519 comparison fixture in keys. Root analysis files and the untracked reference private key are excluded. The C++ verify_tree function delegates to the same Rust xsx_xvd_tree implementation for staging and inventory. The original launcher stage order and all original signature tests are retained.
