@@ -277,6 +277,11 @@ try
         return netBounds();
     if (mode == "virtqueue")
         return testVirtqueue();
+    if (mode == "dashboard-console" && argc == 2)
+    {
+        DashboardConsole console;
+        return smpBoot(true, true, false, true, false, &console);
+    }
     if (mode == "dashboard" || mode == "dashboard-test")
         return smpBoot(mode == "dashboard", true, false, true, mode == "dashboard-test");
     if (mode == "linux7" || mode == "linux7-test" || mode == "linux7-preview")

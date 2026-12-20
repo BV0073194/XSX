@@ -1,9 +1,11 @@
 #pragma once
 #include <d3dcompiler.h>
 #include <condition_variable>
+#include "dashboard_console.hpp"
 // Linux vgem user allocation, snapshotted a page at a time at a ring-3 exit.
 struct AcceleratedDisplay : BasicScanout<640, 360>
 {
+    DashboardConsole *console{};
     bool dashboard = false, dashboardTest = false;
     ComPtr<ID3D12RootSignature> root;
     ComPtr<ID3D12PipelineState> pipeline;
@@ -79,10 +81,15 @@ struct AcceleratedDisplay : BasicScanout<640, 360>
             }
             else
             {
-                if (frames == 2)
-                    verify(PostMessageW(window, WM_MOUSEMOVE, 0, MAKELPARAM(w / 4, h / 2)));
-                if (frames == 4)
-                    verify(PostMessageW(window, WM_LBUTTONDOWN, 0, MAKELPARAM(w / 4, h / 2)));
+                if (frames == 2 || frames == 4)
+                {
+                    // The input path below floors client coordinates. Round the
+                    // inverse up so an odd client height still maps to row 180.
+                    const int x = (w + 3) / 4, y = (h + 1) / 2;
+                    verify(x * 640 / w == 160 && y * 360 / h == 180);
+                    verify(PostMessageW(window, frames == 2 ? WM_MOUSEMOVE : WM_LBUTTONDOWN,
+                                        0, MAKELPARAM(x, y)));
+                }
                 if (frames == 6)
                     verify(PostMessageW(window, WM_KEYDOWN, VK_RIGHT, 0));
                 if (frames == 8)
@@ -155,7 +162,7 @@ struct AcceleratedDisplay : BasicScanout<640, 360>
         {
             if (op == 4 && dashboard)
                 SetWindowTextW(window, L"XSX-VM   /   Test Dashboard   /   Arrows move   /   Enter selects   /   Backspace returns   /   Esc exits");
-            if (!frames && visible)
+            if (!frames && visible && !console)
                 ShowWindow(window, SW_SHOW);
             check(swap->GetBuffer(swap->GetCurrentBackBufferIndex(), IID_PPV_ARGS(&back)));
             D3D12_TEXTURE_COPY_LOCATION texture{}, linear{};
@@ -193,6 +200,13 @@ struct AcceleratedDisplay : BasicScanout<640, 360>
                 ++changes;
             last = hash;
             ++frames;
+            if (console && op == 4)
+            {
+                unsigned command = console->present(data, frames);
+                if (command && command < 256)
+                    ++keys;
+                return command;
+            }
             return poll();
         }
         return 0;
@@ -202,6 +216,7 @@ struct AcceleratedDisplay : BasicScanout<640, 360>
 // even when Linux migrates the client to a different VP between submissions.
 struct GpuBridge
 {
+    DashboardConsole *console{};
     static constexpr auto bytes = AcceleratedDisplay::bytes;
     vector<BYTE> data = vector<BYTE>(bytes);
     mutex access, queueLock;
@@ -248,6 +263,7 @@ struct GpuBridge
                     if (!gpu)
                     {
                         gpu = make_unique<AcceleratedDisplay>();
+                        gpu->console = console;
                         gpu->dashboard = dashboard;
                         gpu->dashboardTest = dashboardTest;
                         gpu->setup(false);

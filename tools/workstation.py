@@ -1,19 +1,56 @@
-"""Desktop console for the two signed XSX research guests."""
+"""XSX Workstation, a tabbed console for local virtual machines."""
+from collections import deque
+from dataclasses import dataclass, field
 import argparse
 from datetime import datetime
 import queue
 import subprocess
-import sys
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 from PIL import Image, ImageDraw, ImageTk
 
-from .vm_console import KEYS, ROOT, Session
+if not __package__:
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    __package__ = "tools"
+
+from .gamepad import Gamepad
+from .workspace_views import StartPage, Tabs, materials
+from .recovery_panel import RecoveryPanel
+from .home_view import HomeView
+from .vm_console import DESKTOP_KEYS, KEYS, ROOT, Session
 
 
-PROFILES = {"m12": ("Recovery Lab", "8 processors", "8 GB · Read only"),
-            "m11": ("Kernel Lab", "1 processor", "No recovery disk")}
+PROFILES = {"dashboard": ("Linux Dashboard", "8 processors", "64 MB · ext2"),
+            "m12": ("Recovery Lab", "8 processors", "8 GB · Read only"),
+            "m11": ("Kernel Lab", "1 processor", "No recovery disk"),
+            "ssd": ("Standalone SSD", "8 processors", "1 TB · Copy"),
+            "ubuntu": ("Ubuntu", "8 processors", "Snapshot"),
+            "windows": ("Windows Server", "8 processors", "Snapshot")}
+TITLES = {"start": "Home", **{p: v[0] for p, v in PROFILES.items()}, "log": "Boot log",
+          "home": "Xbox Home check", "monitor": "Recovery monitor", "approved": "Microsoft materials"}
+STATES = {"off": "Powered off", "starting": "Starting", "running": "Running", "paused": "Paused",
+          "stopping": "Stopping", "failed": "Failed"}
+MEMORY = {"ssd": "3 GB", "ubuntu": "16 GB", "windows": "6 GB"}
+DESKTOPS = {"ubuntu", "windows"}
+
+
+@dataclass
+class Guest:
+    profile: str
+    state: str = "off"
+    session: Session | None = None
+    frame: Image.Image | None = None
+    failure: str = ""
+    verified: str = ""
+    timer: str = "—"
+    restarting: bool = False
+    log: deque = field(default_factory=lambda: deque(maxlen=3000))
+
+
 INK, MUTED, BLUE = "#1c3045", "#516579", "#0069b5"
 BAR, EDGE, SCREEN = "#f5f7fa", "#cbd3de", "#10151c"
 
@@ -26,7 +63,12 @@ def icon(name, color, size):
     def line(*coords):
         draw.line(coords, color, 8, joint="curve")
 
-    if name == "on":
+    if name == "start":
+        line(7, 46, 48, 10, 89, 46)
+        line(20, 38, 20, 83, 39, 83, 39, 57, 57, 57, 57, 83, 76, 83, 76, 38)
+    elif name == "approved":
+        line(8, 81, 8, 20, 38, 20, 50, 33, 88, 33, 88, 81, 8, 81)
+    elif name == "on":
         draw.polygon((22, 10, 87, 48, 22, 86), color)
     elif name == "off":
         draw.rounded_rectangle((15, 15, 81, 81), 6, color)
@@ -60,44 +102,89 @@ def icon(name, color, size):
 
 
 class Workstation:
-    def __init__(self, root):
+    def __init__(self, root, *, system_provider=None):
         self.root = root
-        self.profile = "m12"
-        self.session = self.frame = self.photo = self.resize_job = None
-        self.state = "off"
-        self.verified = self.failure = ""
-        self.closing = self.restarting = self.full = False
+        self.guests = {key: Guest(key) for key in PROFILES}
+        self.guest = self.guests["dashboard"]
+        self.photo = self.resize_job = None
+        self.gamepad = Gamepad()
+        self.closing = self.full = False
         self.fit = tk.BooleanVar(value=True)
         self.images, self.buttons, self.entries = {}, {}, {}
         self.scale = max(1, root.winfo_fpixels("1i") / 96)
         root.option_add("*Font", ("Segoe UI", 10))
         root.configure(bg=EDGE)
-        root.geometry(f"{min(self.px(1380), root.winfo_screenwidth()-48)}x"
-                      f"{min(self.px(890), root.winfo_screenheight()-100)}")
-        root.minsize(self.px(900), self.px(560))
+        width = min(self.px(1380), root.winfo_screenwidth() - 40)
+        height = min(self.px(890), root.winfo_screenheight() - 108)
+        root.geometry(f"{width}x{height}" + ("+12+4" if width < self.px(900) else ""))
+        self.compact = self.short = None
+        root.minsize(min(width, self.px(680)), min(height, self.px(560)))
         root.protocol("WM_DELETE_WINDOW", self.close)
         root.iconphoto(True, self.glyph("active", BLUE, 32))
         root.grid_rowconfigure(2, weight=1)
         root.grid_columnconfigure(1, weight=1)
         self.make_toolbar()
         self.make_library()
+        self.home_area = tk.Frame(root, bg=BAR)
+        self.home_port = tk.Canvas(self.home_area, highlightthickness=0, width=1, height=1)
+        self.home_scroll = ttk.Scrollbar(self.home_area, command=self.home_port.yview)
+        self.home_port.configure(yscrollcommand=self.home_scroll.set)
+        self.home_port.pack(side="left", fill="both", expand=True)
+        self.home = HomeView(self.home_port, self.monitor_button, provider=system_provider)
+        self.home_window = self.home_port.create_window(0, 0, anchor="nw", window=self.home, width=1, height=1)
+        self.home_port.bind("<Configure>", lambda _: self.home_port.after_idle(self.size_home))
+        self.home.bind("<<HomeDisplay>>", self.update_capture)
         self.make_console()
+        self.start_page = StartPage(root, PROFILES, self.activate, self.launch, self.glyph, self.px)
+        self.approved = materials(root)
+        self.recovery = RecoveryPanel(root, open_home=lambda: self.view("home"))
         self.make_menus()
         self.status = tk.Frame(root, bg=BAR, padx=12, pady=5)
-        self.status.grid(row=3, columnspan=2, sticky="ew", pady=(1, 0))
+        self.status.grid(row=4, columnspan=2, sticky="ew", pady=(1, 0))
         self.power_label = self.label(self.status, "", bold=True)
         self.power_label.pack(side="left")
         self.message = self.label(self.status, "")
         self.message.pack(side="left", padx=14)
         self.resolution = self.label(self.status, "")
         self.resolution.pack(side="right")
-        self.select("m12")
+        self.view_name = "start"
+        self.view("start")
+        self.layout(width, height)
+        root.bind("<Configure>", self.resize_window)
+        root.bind("<Control-w>", lambda _: self.close_tab())
+        root.bind("<Control-Tab>", lambda _: self.tabs.cycle(1))
+        root.bind("<Control-Shift-Tab>", lambda _: self.tabs.cycle(-1))
+        root.bind("<Control-t>", lambda _: self.activate("start"))
         root.bind("<F11>", lambda _: self.fullscreen())
         root.bind("<Control-Alt-Return>", lambda _: self.fullscreen())
         root.bind("<Control-Alt_L>", lambda _: root.focus_set())
         root.bind("<Control-Alt_R>", lambda _: root.focus_set())
         root.bind("<Control-Shift-S>", lambda _: self.capture())
         self.poll_job = root.after(30, self.poll)
+
+    @property
+    def profile(self):
+        return self.guest.profile
+
+    @property
+    def state(self):
+        return self.guest.state
+
+    @property
+    def session(self):
+        return self.guest.session
+
+    @property
+    def frame(self):
+        return self.guest.frame
+
+    @property
+    def verified(self):
+        return self.guest.verified
+
+    @property
+    def failure(self):
+        return self.guest.failure
 
     def px(self, value):
         return round(value * self.scale)
@@ -135,12 +222,17 @@ class Workstation:
     def make_menus(self):
         self.menu = tk.Menu(self.root)
         for title, actions in [
-                ("File", [("Capture screen…", self.capture), ("Exit", self.close)]),
+                ("File", [("Workstation Home    Ctrl+T", lambda: self.activate("start")),
+                          ("Close tab    Ctrl+W", self.close_tab), ("Capture screen…", self.capture),
+                          ("Exit", self.close)]),
+                ("Machine", [(name, lambda p=key: self.activate(p)) for key, (name, _, _) in PROFILES.items()]),
                 ("View", [("Console", lambda: self.view("console")), ("Boot log", lambda: self.view("log")),
                           ("Toggle fit to window", self.toggle_fit), ("Full screen    F11", self.fullscreen)]),
                 ("VM", [("Power on", self.start), ("Pause or resume", self.pause),
                         ("Restart", self.restart), ("Power off", self.stop)]),
-                ("Tools", [("Recovery monitor…", self.monitor), ("Linux dashboard…", self.dashboard)]),
+                ("Tools", [("Xbox Home check", lambda: self.activate("home")), ("Recovery monitor", self.monitor),
+                           ("Microsoft materials", lambda: self.activate("approved")),
+                           ("Diagnostic launchers…", self.diagnostics)]),
                 ("Help", [("Console controls", self.help)])]:
             menu = tk.Menu(self.menu, tearoff=False)
             for text, command in actions:
@@ -149,50 +241,98 @@ class Workstation:
         self.root.configure(menu=self.menu)
 
     def make_library(self):
-        self.library = tk.Frame(self.root, bg="white", width=self.px(226))
-        self.library.grid(row=1, column=0, rowspan=2, sticky="ns", padx=(0, 1))
+        self.library = tk.Frame(self.root, bg="white", width=self.px(226), height=self.px(208))
         self.library.pack_propagate(False)
-        self.label(self.library, "Library", True, anchor="w").pack(fill="x", padx=14, pady=(13, 8))
-        self.label(self.library, "My Computer", anchor="w", image=self.glyph("computer", MUTED, 16),
-                   compound="left", padx=4).pack(fill="x", padx=10, pady=(6, 4))
+        self.machines = tk.Frame(self.library, bg="white")
+        self.hardware = tk.Frame(self.library, bg="white")
+        self.controls = tk.Frame(self.library, bg="white")
+        self.label(self.machines, "Library", True, anchor="w").pack(fill="x", padx=14, pady=(10, 4))
+        tk.Button(self.machines, text="  My Computer", relief="flat", bd=0, bg="white", fg=INK,
+                  anchor="w", image=self.glyph("computer", MUTED, 16), compound="left", padx=4,
+                  command=lambda: self.activate("start")).pack(fill="x", padx=9, pady=(1, 2))
         for profile, (name, _, _) in PROFILES.items():
-            btn = tk.Button(self.library, text="   " + name, compound="left", anchor="w", bd=0,
-                            padx=self.px(32), pady=9, activebackground="#dcecff",
+            btn = tk.Button(self.machines, text="   " + name, compound="left", anchor="w", bd=0,
+                            padx=self.px(19), pady=1, activebackground="#dcecff",
                             command=lambda p=profile: self.select(p))
+            btn.bind("<Double-Button-1>", lambda e, p=profile: self.launch(p))
             btn.pack(fill="x", padx=5)
             self.entries[profile] = btn
-        tk.Frame(self.library, height=1, bg=EDGE).pack(fill="x", padx=14, pady=15)
-        self.label(self.library, "Hardware", True).pack(anchor="w", padx=14, pady=(0, 6))
+        self.label(self.hardware, "Hardware", True).pack(anchor="w", padx=14, pady=(10, 4))
         self.fields = {}
-        for label in ("CPU", "Memory", "Firmware", "Storage", "Network"):
-            row = tk.Frame(self.library, bg="white")
-            row.pack(fill="x", padx=14, pady=4)
+        for label in ("CPU", "Memory", "Boot", "Storage", "Network", "ACPI timer", "Controller"):
+            row = tk.Frame(self.hardware, bg="white")
+            row.pack(fill="x", padx=14, pady=1)
             self.label(row, label).pack(side="left")
             item = self.label(row, "")
             item.configure(fg=INK)
             item.pack(side="right")
             self.fields[label] = item
-        self.monitor_button = ttk.Button(self.library, text="Recovery monitor…", command=self.monitor)
+        self.monitor_button = ttk.Button(self.controls, text="Recovery monitor", command=self.monitor)
         self.monitor_button.pack(fill="x", side="bottom", padx=12, pady=(5, 13))
-        self.dashboard_button = ttk.Button(self.library, text="Linux dashboard…", command=self.dashboard)
-        self.dashboard_button.pack(fill="x", side="bottom", padx=12)
+        self.tips = self.label(self.controls, "", anchor="w", justify="left", wraplength=self.px(198))
+        self.tips.pack(side="bottom", fill="x", padx=13, pady=4)
+
+    def resize_window(self, event):
+        if event.widget is self.root and not self.full:
+            self.layout(event.width, event.height)
+
+    def size_home(self):
+        width, visible = self.home_port.winfo_width(), self.home_port.winfo_height()
+        height = max(visible, self.home.winfo_reqheight())
+        if height > visible:
+            self.home_scroll.pack(side="right", fill="y", before=self.home_port)
+        else:
+            self.home_scroll.pack_forget()
+            self.home_port.yview_moveto(0)
+        self.home_port.itemconfigure(self.home_window, width=width, height=height)
+        self.home_port.configure(scrollregion=(0, 0, width, height))
+
+    def layout(self, width, height):
+        # Reuse the same controls and status fields on portrait displays.
+        compact = width < self.px(900)
+        short = compact and height < self.px(770)
+        if (compact, short) == (self.compact, self.short):
+            return
+        self.compact, self.short = compact, short
+        if self.view_name == "library":
+            self.view("console")
+        self.library.grid_forget()
+        self.views["library"].pack_forget()
+        for button in self.buttons.values():
+            button.configure(padx=2 if compact else 9)
+        for group in (self.machines, self.hardware, self.controls):
+            group.pack_forget()
+            group.place_forget()
+        if compact:
+            if short:
+                self.views["library"].pack(side="right", padx=1, fill="y")
+            else:
+                self.library.grid(row=3, column=0, columnspan=2, sticky="ew", pady=(1, 0))
+            for column, group in enumerate((self.machines, self.hardware, self.controls)):
+                group.place(relx=column / 3, relwidth=1 / 3, relheight=1)
+            self.profile_caption.pack_forget()
+        else:
+            self.library.grid(row=1, column=0, columnspan=1, rowspan=2, sticky="ns", padx=(0, 1), pady=0)
+            self.machines.pack(fill="x")
+            self.hardware.pack(fill="x")
+            self.controls.pack(side="bottom", fill="x")
+        self.tabs.arrange()
 
     def make_console(self):
-        self.tabs = tk.Frame(self.root, bg="#e5eaf0")
+        self.tabs = Tabs(self.root, TITLES, self.activate, self.close_tab, self.glyph, self.px)
         self.tabs.grid(row=1, column=1, sticky="ew")
-        self.views = {}
-        for key, name in (("console", "Console"), ("log", "Boot log")):
-            tab = tk.Button(self.tabs, text="  " + name, image=self.glyph(key, BLUE, 16), compound="left",
-                            padx=16, pady=8, bd=0, activebackground="white", command=lambda k=key: self.view(k))
-            tab.pack(side="left", padx=(1, 0), pady=(4, 0))
-            self.views[key] = tab
+        self.views = self.tabs.buttons
+        self.views["library"] = self.tabs.library
+        self.views["console"] = self.views["dashboard"]
         self.profile_caption = self.label(self.tabs, "")
-        self.profile_caption.pack(side="right", padx=14)
         self.display = tk.Canvas(self.root, bg=SCREEN, highlightthickness=0, takefocus=1, width=1, height=1)
         self.display.bind("<Configure>", self.schedule_draw)
         self.display.bind("<ButtonPress-1>", self.grab)
-        self.display.bind("<B1-Motion>", lambda e: self.display.scan_dragto(e.x, e.y, gain=1))
+        self.display.bind("<B1-Motion>", lambda e: self.display.scan_dragto(e.x, e.y, gain=1)
+                          if self.profile not in DESKTOPS else None)
+        self.display.bind("<ButtonPress-3>", lambda e: self.pointer(e, "right"))
         self.display.bind("<KeyPress>", self.keypress)
+        self.display.bind("<FocusOut>", lambda _: self.gamepad.poll(False))
         self.log_area = tk.Frame(self.root, bg=SCREEN)
         self.log = tk.Text(self.log_area, borderwidth=0, background=SCREEN, fg="#dce6f2", padx=18, pady=15,
                            font=("Consolas", 10), wrap="word", state="disabled", width=1, height=1)
@@ -200,153 +340,299 @@ class Workstation:
         self.log.configure(yscrollcommand=bar.set)
         bar.pack(side="right", fill="y")
         self.log.pack(fill="both", expand=True)
-        self.view("console")
 
-    def view(self, name):
-        self.view_name = name
-        for key, button in self.views.items():
-            button.configure(bg="white" if key == name else self.tabs["bg"], fg=BLUE if key == name else INK)
-        self.log_area.grid_forget()
-        self.display.grid_forget()
-        target = self.display if name == "console" else self.log_area
-        target.grid(row=2, column=0 if self.full else 1, columnspan=2 if self.full else 1, sticky="nsew")
-        if target is self.display:
-            self.schedule_draw()
+    def activate(self, key):
+        if self.closing:
+            return
+        if self.full:
+            self.fullscreen()
+        if key in self.guests:
+            self.guest = self.guests[key]
+            self.view("console")
+        else:
+            self.view(key)
 
     def select(self, profile):
-        if self.session or self.closing:
+        # A single click must not retarget input from the active running VM.
+        if (self.session and self.view_name == "console" and profile != self.profile
+                and profile not in self.tabs.order and not self.guests[profile].session):
+            self.tabs.open(profile, activate=False)
+            self.message.configure(text="Opened " + TITLES[profile] + " in another tab")
             return
-        self.profile = profile
-        name, cpu, disk = PROFILES[profile]
-        self.root.title(f"{name}  –  XSX Workstation")
-        self.profile_caption.configure(text=f"{profile.upper()}    /    Signed research guest")
-        self.views["console"].configure(text="  " + name)
-        for field, value in zip(self.fields.values(), (cpu, "1 GB", "UEFI · OVMF", disk, "Disconnected")):
-            field.configure(text=value)
-        self.write_log("", clear=True)
-        self.frame = None
-        self.verified = self.failure = ""
-        self.view("console")
-        self.update_state("off")
+        self.activate(profile)
 
-    def write_log(self, text, clear=False):
+    def launch(self, profile):
+        self.activate(profile)
+        self.start()
+
+    def close_tab(self, key=None):
+        key = key or self.tabs.current
+        if self.closing or key not in self.tabs.order or key == "start":
+            return False
+        guest = self.guests.get(key)
+        if guest and guest.session and guest.state != "stopping":
+            answer = messagebox.askyesnocancel(
+                "Close " + TITLES[key], "Power off this virtual machine before closing its tab?\n\n"
+                "Yes powers it off. No keeps it running in the Library. Cancel leaves the tab open.",
+                default="cancel", parent=self.root)
+            if answer is None:
+                return False
+            if answer:
+                self.stop_guest(guest)
+        if self.full:
+            self.fullscreen()
+        if guest:
+            guest.restarting = False
+        self.tabs.drop(key)
+        return True
+
+    def view(self, name):
+        self.gamepad.poll(False)
+        self.view_name = name
+        key = self.profile if name == "console" else name
+        self.views["console"] = self.views[self.profile]
+        self.tabs.open(key)
+        self.root.title(f"{TITLES.get(key, 'Library')}  –  XSX Workstation")
+        pages = {"start": self.start_page, "log": self.log_area, "home": self.home_area,
+                 "monitor": self.recovery, "approved": self.approved, "console": self.display}
+        for widget in pages.values():
+            widget.grid_forget()
+        if self.short:
+            self.library.grid_forget()
+        self.display.place_forget()
+        self.root.focus_set()
+        if self.full:
+            self.display.place(x=0, y=0, relwidth=1, relheight=1)
+        else:
+            target = self.library if name == "library" else pages[name]
+            target.grid(row=2, column=1, sticky="nsew")
+        if name == "console":
+            self.display.focus_set()
+        if name == "monitor":
+            if self.home.result:
+                self.recovery.load_session(self.home.result["session"])
+            else:
+                self.recovery.refresh()
+        if name == "log":
+            self.log.configure(state="normal")
+            self.log.delete("1.0", "end")
+            self.log.insert("end", "".join(self.guest.log))
+            self.log.see("end")
+            self.log.configure(state="disabled")
+        desktop = self.profile == "dashboard"
+        summary = ("WHP  /  Linux research guest" if desktop else "QEMU  /  Isolated temporary disk"
+                   if self.profile in DESKTOPS else "UEFI  /  Signed research guest")
+        self.profile_caption.configure(text=summary)
+        self.tips.configure(text="Arrows, D-pad or left stick\nEnter or A to open · B to return\nEsc to exit" if desktop else
+                            "Temporary disk changes are discarded on power off." if self.profile in DESKTOPS else
+                            "This guest finishes on a diagnostic screen.")
+        _, cpu, disk = PROFILES[self.profile]
+        hardware = (cpu, MEMORY.get(self.profile, "1 GB"), "Linux · WHP" if desktop else "UEFI",
+                    disk, "Isolated" if desktop else "Disconnected", self.guest.timer, "—")
+        for field, value in zip(self.fields.values(), hardware, strict=True):
+            field.configure(text=value)
+        self.update_state(self.state)
+
+    def write_log(self, text, clear=False, *, guest=None):
+        guest = guest or self.guest
+        if clear:
+            guest.log.clear()
+        if text:
+            guest.log.append(text.rstrip() + "\n")
+        if guest is not self.guest:
+            return
         self.log.configure(state="normal")
         if clear:
             self.log.delete("1.0", "end")
         if text:
-            self.log.insert("end", text.rstrip() + "\n")
+            self.log.insert("end", guest.log[-1])
+        if int(self.log.index("end-1c").split(".")[0]) > 3200:
+            self.log.delete("1.0", "201.0")
         self.log.see("end")
         self.log.configure(state="disabled")
 
+    def refresh_library(self):
+        for p, vm in self.guests.items():
+            selected = self.profile == p and self.view_name in ("console", "log")
+            color = BLUE if selected else INK
+            symbol = "active" if vm.state == "running" else "pause" if vm.state == "paused" else "computer"
+            self.entries[p].configure(fg=color, bg="#dbedff" if selected else "white",
+                                      image=self.glyph(symbol, color if selected else MUTED))
+            self.tabs.buttons[p].configure(image=self.glyph(symbol, BLUE, 16))
+            self.start_page.table.set(p, "power", STATES[vm.state])
+            self.start_page.table.item(p, image=self.glyph(symbol, BLUE, 18))
+        self.start_page.sync()
+
     def update_state(self, state):
-        self.state = state
+        self.guest.state = state
+        if state != "running":
+            self.gamepad.poll(False)
+        if state in ("off", "failed", "stopping"):
+            self.guest.timer = "—"
+            self.fields["Controller"].configure(text="—")
+        self.fields["ACPI timer"].configure(text=self.guest.timer)
         online = state in ("running", "paused")
         paused = state == "paused"
-        title = {"off": "Powered off", "starting": "Starting", "running": "Running", "paused": "Paused",
-                 "stopping": "Stopping", "failed": "Failed"}[state]
+        controls = self.view_name in ("console", "log") and not self.closing
+        if not controls:
+            self.resolution.configure(text="")
+        title = STATES[state] if controls else TITLES.get(self.view_name, "Library")
         self.power_label.configure(text="●  " + title, fg={"running": "#147340", "paused": "#a26207",
-                                   "failed": "#b23131"}.get(state, MUTED))
-        hint = self.failure or ("Signed kernel verified" if self.verified else
-                                "Booting UEFI" if online or state == "starting" else "")
+                                   "failed": "#b23131"}.get(state, MUTED) if controls else BLUE)
+        if self.profile == "dashboard":
+            hint = "Live DX12 display" if online else "Starting Linux…" if state == "starting" else ""
+        else:
+            hint = self.verified or ("UEFI boot" if online or state == "starting" else "")
+        if controls:
+            hint = self.failure or (TITLES[self.profile] if self.view_name == "log" else hint)
+        else:
+            count = sum(vm.session is not None for vm in self.guests.values())
+            hint = f"{count} active  /  {len(self.guests)} virtual machines"
         self.message.configure(text=hint.splitlines()[0][:70] if hint else "")
         enabled = {"on": not self.session, "pause": online, "off": online or state == "starting",
-                   "restart": online, "capture": self.frame is not None}
+                   "restart": online, "fit": True, "full": True}
+        self.update_capture()
         for key, allowed in enabled.items():
-            self.buttons[key].configure(state="normal" if allowed else "disabled")
+            self.buttons[key].configure(state="normal" if allowed and controls else "disabled")
         self.buttons["pause"].configure(text=" Resume" if paused else " Pause",
                                         image=self.glyph("on", "#14824a") if paused else self.glyph("pause", "#ab6905"))
-        for profile, btn in self.entries.items():
-            selected = self.profile == profile
-            btn.configure(state="disabled" if self.session and not selected else "normal",
-                          fg=BLUE if selected else INK, bg="#dbedff" if selected else "white",
-                          image=self.glyph("active" if selected and online else "computer", BLUE if selected else MUTED))
+        self.refresh_library()
         self.schedule_draw()
 
     def start(self):
-        if self.session or self.closing:
+        if self.session or self.closing or self.view_name not in ("console", "log"):
             return
-        self.verified = self.failure = ""
-        self.frame = None
         self.view("console")
-        self.write_log(f"Starting {PROFILES[self.profile][0]}    /    OVMF    /    {self.profile.upper()}", True)
+        self.start_guest(self.guest)
+
+    def start_guest(self, guest):
+        guest.verified = guest.failure = ""
+        guest.frame = None
+        guest.timer = "Checking…" if guest.profile == "dashboard" else "—"
+        self.write_log("Starting " + TITLES[guest.profile], True, guest=guest)
         try:
-            self.session = Session(self.profile)
+            guest.session = Session(guest.profile)
+            guest.state = "starting"
         except OSError as exc:
-            self.failure = str(exc)
-            self.write_log(str(exc))
-            self.update_state("failed")
-            return
-        self.update_state("starting")
+            guest.failure = str(exc)
+            guest.timer = "—"
+            self.write_log(str(exc), guest=guest)
+            guest.state = "failed"
+        self.update_state(self.state)
 
     def pause(self):
-        if self.session and self.state in ("paused", "running"):
+        if self.view_name in ("console", "log") and self.session and self.state in ("paused", "running"):
             self.session.send("resume" if self.state == "paused" else "pause")
 
     def restart(self):
-        if self.session and self.state in ("running", "paused"):
-            self.restarting = True
-            self.stop()
+        if self.view_name in ("console", "log") and self.session and self.state in ("running", "paused"):
+            self.guest.restarting = True
+            self.stop_guest(self.guest)
 
     def stop(self):
-        if self.session and self.state != "stopping":
-            self.session.send("stop")
-            self.update_state("stopping")
-            active = self.session
+        if self.view_name in ("console", "log"):
+            self.stop_guest(self.guest)
+
+    def stop_guest(self, guest):
+        if guest.session and guest.state != "stopping":
+            active = guest.session
+            active.send("stop")
+            guest.state = "stopping"
+            guest.timer = "—"
+            self.update_state(self.state)
 
             def timeout():
-                if self.session is active and active.process.poll() is None:
+                if guest.session is active and active.process.poll() is None:
                     active.process.terminate()
 
-            self.root.after(10000, timeout)
+            self.root.after(45000 if guest.profile == "dashboard" else 10000, timeout)
 
-    def poll(self):
-        while self.session:
+    def poll_gamepad(self):
+        active = (self.profile == "dashboard" and self.session is not None and self.state == "running"
+                  and self.view_name == "console" and not self.closing and self.display.focus_get() is self.display)
+        commands = self.gamepad.poll(active)
+        if active:
+            for command in commands:
+                self.session.send(command)
+            slot = self.gamepad.slot
+            label = "Disconnected" if slot is None else f"XInput {slot + 1}"
+        else:
+            label = "Inactive" if self.profile == "dashboard" and self.state in ("running", "paused") else "—"
+        field = self.fields["Controller"]
+        if field["text"] != label:
+            field.configure(text=label)
+
+    def poll_guest(self, guest):
+        for _ in range(48):
+            if not guest.session:
+                break
             try:
-                kind, value = self.session.events.get_nowait()
+                kind, value = guest.session.events.get_nowait()
             except queue.Empty:
                 break
             if kind == "exit":
-                self.session = None
-                self.frame = None
-                self.verified = ""
-                if self.closing:
-                    self.root.destroy()
-                    return
-                if value and not self.failure:
-                    self.failure = f"Guest exited with code {value}. See Boot log."
-                    self.write_log(self.failure)
-                self.update_state("failed" if self.failure else "off")
-                if self.restarting:
-                    self.restarting = False
-                    if not self.failure:
-                        self.start()
+                guest.session = guest.frame = None
+                guest.verified = ""
+                guest.timer = "—"
+                if value and not guest.failure:
+                    guest.failure = f"Guest exited with code {value}. See Boot log."
+                    self.write_log(guest.failure, guest=guest)
+                guest.state = "failed" if guest.failure else "off"
+                self.update_state(self.state)
+                if guest.restarting:
+                    guest.restarting = False
+                    if not guest.failure and not self.closing:
+                        self.start_guest(guest)
                 break
             if kind == "frame":
-                self.frame = value
-                self.buttons["capture"].configure(state="normal")
-                self.schedule_draw()
+                guest.frame = value
+                if guest is self.guest and self.view_name in ("console", "log"):
+                    self.update_capture()
+                    self.schedule_draw()
             elif kind == "state":
-                if value != "stopped" and self.state != "stopping":
-                    self.update_state(value)
+                if value != "stopped" and guest.state != "stopping":
+                    guest.state = value
+                    self.update_state(self.state)
             else:
-                self.write_log(value)
+                self.write_log(value, guest=guest)
                 if kind == "verified":
-                    self.verified = value
+                    guest.verified = value
                     self.update_state(self.state)
                 elif kind == "error":
-                    self.failure = value
+                    guest.failure = value
+                elif (kind == "log" and guest.profile == "dashboard" and guest.state != "stopping"
+                      and value.strip() == "ACPI_PM_READY"):
+                    guest.timer = "3.58 MHz"
+                    if guest is self.guest:
+                        self.fields["ACPI timer"].configure(text=guest.timer)
+
+    def poll(self):
+        for guest in self.guests.values():
+            if guest.session:
+                self.poll_guest(guest)
+        if self.closing and not any(g.session for g in self.guests.values()):
+            self.finish()
+            return
+        self.poll_gamepad()
         self.poll_job = self.root.after(30, self.poll)
 
+    def finish(self):
+        if self.resize_job:
+            self.root.after_cancel(self.resize_job)
+        self.root.destroy()
+
     def close(self):
+        if self.closing:
+            return
         self.closing = True
-        self.restarting = False
-        if self.session:
-            self.stop()
-        else:
+        self.home.close()
+        self.recovery.close()
+        for guest in self.guests.values():
+            guest.restarting = False
+            self.stop_guest(guest)
+        if not any(g.session for g in self.guests.values()):
             self.root.after_cancel(self.poll_job)
-            if self.resize_job:
-                self.root.after_cancel(self.resize_job)
-            self.root.destroy()
+            self.finish()
 
     def toggle_fit(self):
         self.fit.set(not self.fit.get())
@@ -364,14 +650,42 @@ class Workstation:
 
     def grab(self, event):
         self.display.focus_set()
+        if self.profile in DESKTOPS:
+            self.pointer(event, "left")
+            return
         self.display.scan_mark(event.x, event.y)
+
+    def pointer(self, event, button):
+        if (self.profile not in DESKTOPS or self.view_name != "console" or self.state != "running"
+                or not self.session or not self.frame or not self.photo):
+            return
+        bounds = self.display.bbox("guest")
+        if not bounds:
+            return
+        x = int(self.display.canvasx(event.x)) - bounds[0]
+        y = int(self.display.canvasy(event.y)) - bounds[1]
+        w, h = self.photo.width(), self.photo.height()
+        if 0 <= x < w and 0 <= y < h:
+            self.display.focus_set()
+            self.session.send(f"click {button} {x * 32767 // max(1, w-1)} {y * 32767 // max(1, h-1)}")
 
     def keypress(self, event):
         if self.full and event.keysym == "Escape":
             self.fullscreen()
             return "break"
-        if event.keysym in KEYS and self.session and self.state == "running" and not event.state & 0x4:
-            self.session.send("key " + KEYS[event.keysym])
+        keys = DESKTOP_KEYS if self.profile == "dashboard" else KEYS
+        if (self.profile in DESKTOPS and self.view_name == "console" and self.session
+                and self.state == "running" and not event.state & 0x4):
+            symbol = event.keysym.lower()
+            if (len(symbol) == 1 and symbol.isascii() and symbol.isalnum() or symbol in
+                    {"backspace", "delete", *(f"f{n}" for n in range(1, 13))} and symbol != "f11"):
+                self.session.send("key " + symbol)
+                return "break"
+        if self.view_name == "console" and event.keysym in keys and self.session and self.state == "running" and not event.state & 0x4:
+            if self.profile == "dashboard" and event.keysym == "Escape":
+                self.stop()
+                return "break"
+            self.session.send("key " + keys[event.keysym])
             return "break"
 
     def schedule_draw(self, _event=None):
@@ -380,6 +694,8 @@ class Workstation:
 
     def draw(self):
         self.resize_job = None
+        if self.view_name != "console":
+            return
         canvas = self.display
         w, h = canvas.winfo_width(), canvas.winfo_height()
         canvas.delete("all")
@@ -389,7 +705,8 @@ class Workstation:
             canvas.configure(scrollregion=(0, 0, w, h))
             canvas.create_image(w//2, h//2-58, image=self.glyph("computer", "#7b90a5", 60))
             canvas.create_text(w//2, h//2, text=PROFILES[self.profile][0], fill="white", font=("Segoe UI", 18, "bold"))
-            info = {"off": "Power on to start the signed research guest.", "starting": "Starting UEFI firmware…",
+            info = {"off": "Power on to start this virtual machine.",
+                    "starting": "Starting Linux…" if self.profile == "dashboard" else "Starting UEFI firmware…",
                     "failed": "Startup failed. See the boot log.", "stopping": "Powering off…"}
             canvas.create_text(w//2, h//2+38, text=info.get(self.state, "Waiting for the first display frame…"),
                                fill="#b4c4d5", font=("Segoe UI", 11))
@@ -401,65 +718,69 @@ class Workstation:
         self.photo = ImageTk.PhotoImage(image)
         width, height = max(size[0], w), max(size[1], h)
         canvas.configure(scrollregion=(0, 0, width, height))
-        canvas.create_image(width//2, height//2, image=self.photo)
+        canvas.create_image(width//2, height//2, image=self.photo, tags="guest")
         if self.state == "paused":
             canvas.create_rectangle(14, 14, 111, 46, fill="#ffe2a7", outline="")
             canvas.create_text(63, 30, text="Ⅱ   Paused", fill="#624312", font=("Segoe UI", 10, "bold"))
         self.resolution.configure(text=f"{iw} × {ih}    /    {ratio:.0%}    /    F11 full screen")
 
+    def update_capture(self, _event=None):
+        available = (self.home.pixels is not None if self.view_name == "home" else
+                     self.frame is not None and self.view_name in ("console", "log"))
+        self.buttons["capture"].configure(state="normal" if available else "disabled")
+
     def capture(self):
+        if self.view_name not in ("console", "log", "home"):
+            return
+        reviewing = self.view_name == "home"
         frame = self.frame
+        if reviewing:
+            if self.home.pixels is None:
+                return
+            frame = Image.frombytes("RGB", (1280, 720), self.home.pixels)
         if frame is None:
             return
         path = filedialog.asksaveasfilename(parent=self.root, title="Save guest display", defaultextension=".png",
-                   filetypes=[("PNG image", "*.png")], initialfile=f"{self.profile}-{datetime.now():%Y%m%d-%H%M%S}.png")
+                   filetypes=[("PNG image", "*.png")],
+                   initialfile=f"{'research' if reviewing else self.profile}-{datetime.now():%Y%m%d-%H%M%S}.png")
         if path:
             try:
                 frame.save(path, format="PNG")
             except OSError as exc:
                 messagebox.showerror("Capture failed", str(exc), parent=self.root)
 
-    def run_tool(self, button, command):
-        if button.instate(["disabled"]):
-            return
+    def monitor(self):
+        self.activate("monitor")
+
+    def diagnostics(self):
         try:
-            process = subprocess.Popen(command, cwd=ROOT, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            subprocess.Popen(["cmd.exe", "/d", "/c", "xsx-hub.cmd", "--menu"], cwd=ROOT,
+                             creationflags=subprocess.CREATE_NEW_CONSOLE)
         except OSError as exc:
             messagebox.showerror("Launch failed", str(exc), parent=self.root)
-            return
-        button.state(["disabled"])
-
-        def watch():
-            if process.poll() is None:
-                self.root.after(500, watch)
-                return
-            button.state(["!disabled"])
-            if process.returncode:
-                messagebox.showerror("Launch failed", f"Process exited with code {process.returncode}.", parent=self.root)
-
-        watch()
-
-    def monitor(self):
-        self.run_tool(self.monitor_button, ["powershell.exe", "-NoProfile", "-NonInteractive", "-File",
-                                            str(ROOT / "launch-xsx.ps1"), "-Monitor"])
-
-    def dashboard(self):
-        self.run_tool(self.dashboard_button, [str(ROOT / "build/Release/xsx.exe"), "dashboard"])
 
     def help(self):
         messagebox.showinfo("XSX Workstation",
-            "Choose a lab while powered off. Click the console for arrow, Enter, Tab, Space and Escape keys. "
-            "Press Ctrl+Alt to release keys. F11 toggles full screen. In 1:1 view drag to pan.\n\n"
-            "The signed kernels end on a diagnostic screen. Linux dashboard opens a separate interactive guest. "
-            "Recovery monitor starts a fresh WHP session. Xbox Home is unavailable.", parent=self.root)
+            "Open a VM from Home, or double-click it in the Library to power on. Ctrl+W closes a tab. Ctrl+Tab switches tabs. Click the console to focus input. "
+            "Press Ctrl+Alt to release input. F11 toggles full screen. In 1:1 view drag to pan.\n\n"
+            "The signed kernels end on a diagnostic screen. Linux Dashboard uses arrows, Enter and B. "
+            "With an XInput controller, release all controls first. Move with the D-pad or left stick. "
+            "A opens an item and B returns.\n\n"
+            "Xbox Home check runs a separate WHP guest, then compares its session with OSU1.zip. "
+            "Open session shows the checked evidence. This does not start Xbox SystemOS.", parent=self.root)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--power-on", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--profile", choices=PROFILES)
+    mode.add_argument("--view", choices=("start", "home", "monitor", "approved"))
+
     args = parser.parse_args()
     root = tk.Tk()
     workstation = Workstation(root)
+    workstation.activate(args.profile or args.view or ("dashboard" if args.power_on else "start"))
     if args.power_on:
         root.after(100, workstation.start)
     root.mainloop()

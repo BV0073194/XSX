@@ -129,7 +129,7 @@ struct Dashboard
     Page page = Home;
     int focus = 0;
     int game = 0;
-    int entry = 0;
+    int entry = 0, entries = 0;
     unsigned frames = 0, opens = 0, backs = 0;
 };
 static const char *const homeTitles[] = {"GAMES", "MEDIA", "SETTINGS", "PROFILE"};
@@ -165,7 +165,7 @@ static void drawTile(volatile u32 *p, int i, int x, int y, bool selected)
         rect(p, x + 17 + k * 12, y + 15 + k * 7, 34 - k * 8, 3, accents[i]);
     rect(p, x + 17, y + 42, 34, 3, color(97, 124, 149));
     text(p, x + 67, y + 19, homeTitles[i], 2, color(242, 247, 252));
-    text(p, x + 67, y + 47, i == 0 ? "3 DX12 DEMOS" : i == 1 ? "46 XVD OK" :
+    text(p, x + 67, y + 47, i == 0 ? "3 DX12 DEMOS" : i == 1 ? "NO MEDIA" :
          i == 2 ? "8C / DX12" : "B00 / LOCAL", 1, color(156, 177, 197));
 }
 static void drawHome(volatile u32 *p, const Dashboard &d)
@@ -192,46 +192,55 @@ static void drawPanel(volatile u32 *p, const char *section, const char *title, c
     text(p, 51, 123, subtitle, 1, color(156, 177, 197));
     footer(p);
 }
-static void drawDataEntries(volatile u32 *p, int x, int y, int selected)
+static void setProfileCount(Dashboard &d, int count)
 {
+    d.entries = count;
+    if (d.entry >= count)
+        d.entry = count > 0 ? count - 1 : 0;
+}
+static void drawDataEntries(volatile u32 *p, int x, int y, Dashboard &d)
+{
+    // PID 1 starts us inside /data. Keep the full getdents64 names alive until
+    // the preview is read, even when only part of a name fits on the screen.
+    char buf[1536];
     long fd = sys(2, (long)".", 0x10000, 0, 0, 0, 0);
-    if (fd < 0)
+    long n = fd < 0 ? -1 : sys(217, fd, (long)buf, sizeof(buf), 0, 0, 0);
+    if (fd >= 0)
+        sys(3, fd, 0, 0, 0, 0, 0);
+    if (n < 0)
     {
-        text(p, x, y, "UNABLE TO OPEN /DATA", 1, color(255, 171, 82));
+        setProfileCount(d, 0);
+        text(p, x, y, "UNABLE TO READ /DATA", 1, color(255, 171, 82));
         return;
     }
-    char buf[1024];
-    long n = sys(217, fd, (long)buf, sizeof(buf), 0, 0, 0);
-    sys(3, fd, 0, 0, 0, 0, 0);
-    char names[4][64];
+    const char *names[4];
     u8 types[4];
     int shown = 0;
     for (long pos = 0; pos + 19 <= n && shown < 4;)
     {
         unsigned short reclen = (u8)buf[pos + 16] | (unsigned short)((u8)buf[pos + 17] << 8);
-        if (reclen < 19 || pos + reclen > n)
+        if (reclen < 20 || pos + reclen > n)
             break;
         u8 dtype = (u8)buf[pos + 18];
         const char *name = buf + pos + 19;
         pos += reclen;
-        if (name[0] == '.' && (name[1] == 0 || (name[1] == '.' && name[2] == 0)))
+        int length = 0;
+        while (length < reclen - 19 && name[length])
+            ++length;
+        if (!length || length == reclen - 19 ||
+            (name[0] == '.' && (length == 1 || (length == 2 && name[1] == '.'))))
             continue;
-        int c = 0;
-        while (name[c] && c < 63)
-        {
-            names[shown][c] = name[c];
-            ++c;
-        }
-        names[shown][c] = 0;
+        names[shown] = name;
         types[shown] = dtype;
         ++shown;
     }
-    int active = shown ? (selected % shown) : 0;
+    setProfileCount(d, shown);
+    int active = d.entry;
     for (int i = 0; i < shown; ++i)
     {
         char upper[28];
         int k = 0;
-        while (names[i][k] && k < 27)
+        while (k < 27 && names[i][k])
         {
             char ch = names[i][k];
             if (ch >= 'a' && ch <= 'z')
@@ -248,11 +257,17 @@ static void drawDataEntries(volatile u32 *p, int x, int y, int selected)
         text(p, x, y, "EMPTY EXT2 VOLUME", 1, color(139, 162, 183));
     else if (types[active] == 8 || types[active] == 0)
     {
-        long ffd = sys(2, (long)names[active], 0, 0, 0, 0, 0);
+        // DT_UNKNOWN and stale directory entries still need a regular-file
+        // check. Do not follow links or wait for a writer on a named pipe.
+        constexpr long noFollow = 0x20000, nonBlock = 0x800;
+        long ffd = sys(2, (long)names[active], noFollow | nonBlock, 0, 0, 0, 0);
         if (ffd >= 0)
         {
+            struct LinuxX64Stat { u64 device, inode, links; u32 mode; u8 tail[116]; } st;
+            static_assert(sizeof(st) == 144);
             char raw[48];
-            long rn = sys(0, ffd, (long)raw, 42, 0, 0, 0);
+            bool regular = sys(5, ffd, (long)&st, 0, 0, 0, 0) == 0 && (st.mode & 0170000) == 0100000;
+            long rn = regular ? sys(0, ffd, (long)raw, 42, 0, 0, 0) : 0;
             sys(3, ffd, 0, 0, 0, 0, 0);
             if (rn > 0)
             {
@@ -310,7 +325,7 @@ static unsigned readProcUint(const char *path, const char *prefix)
         val = val * 10u + unsigned(*s++ - '0');
     return val;
 }
-static void draw(volatile u32 *p, const Dashboard &d)
+static void draw(volatile u32 *p, Dashboard &d)
 {
     if (d.page == Home)
         return drawHome(p, d);
@@ -383,8 +398,8 @@ static void draw(volatile u32 *p, const Dashboard &d)
     drawPanel(p, section, title, "SIMULATED DASHBOARD PAGE - NOT AN XBOX SERVICE");
     if (d.page == Media)
     {
-        text(p, 52, 169, "OSU1 INVENTORY VERIFIED: 46 XVD FILES (SHA-256 OK)", 1, color(69, 224, 183));
-        text(p, 52, 197, "GUEST RUNS ISOLATED - MOUNT OSU1 IN UBUNTU VM", 1, color(139, 162, 183));
+        text(p, 52, 169, "OSU1 INVENTORY NOT CHECKED IN THIS GUEST", 1, color(69, 224, 183));
+        text(p, 52, 197, "OPEN RECOVERY MONITOR TO CHECK THE INVENTORY", 1, color(139, 162, 183));
     }
     else if (d.page == Settings)
     {
@@ -410,13 +425,13 @@ static void draw(volatile u32 *p, const Dashboard &d)
         };
         drawNum(52, 224, "FRAMES", d.frames);
         drawNum(196, 224, "UPTIME S", readProcUint("/proc/uptime", ""));
-        drawNum(392, 224, "FREE MIB", readProcUint("/proc/meminfo", "MemAvailable:") / 1024u);
+        drawNum(392, 224, "AVAILABLE MIB", readProcUint("/proc/meminfo", "MemAvailable:") / 1024u);
     }
     else
     {
         text(p, 52, 160, "OFFLINE RESEARCH PROFILE", 1, color(214, 225, 235));
         text(p, 52, 182, "/DATA EXT2 ENTRIES", 1, color(139, 162, 183));
-        drawDataEntries(p, 52, 200, d.entry);
+        drawDataEntries(p, 52, 200, d);
     }
 }
 static void move(Dashboard &d, unsigned key)
@@ -436,7 +451,7 @@ static void move(Dashboard &d, unsigned key)
     else if (d.page == Profile)
     {
         if (key == 38 && d.entry > 0) --d.entry;
-        if (key == 40 && d.entry < 3) ++d.entry;
+        if (key == 40 && d.entry + 1 < d.entries) ++d.entry;
     }
     if (key == 8 || key == 'B')
     {
@@ -460,10 +475,47 @@ static void move(Dashboard &d, unsigned key)
         }
     }
 }
+static void testPanels(volatile u32 *pixels)
+{
+    Dashboard d{};
+    move(d, 39); // Right, Down, Enter
+    move(d, 40);
+    move(d, 13);
+    draw(pixels, d);
+    if (d.page != Profile || d.entries < 0 || d.entries > 4 ||
+        (d.entries && pixels[198 * XSX_WIDTH + 46] != color(36, 57, 73)))
+        fail("Dashboard profile rendering failed\n");
+
+    // The test disk may have any number of entries. Exercise every visible
+    // list length without creating files, including a shrinking directory.
+    for (int count = 4; count >= 0; --count)
+    {
+        setProfileCount(d, count);
+        int last = count ? count - 1 : 0;
+        if (d.entry > last)
+            fail("Dashboard profile selection out of bounds\n");
+        for (int i = 0; i < 5; ++i) move(d, 38);
+        if (d.entry != 0)
+            fail("Dashboard profile upper boundary failed\n");
+        for (int i = 0; i < 5; ++i) move(d, 40);
+        if (d.entry != last)
+            fail("Dashboard profile lower boundary failed\n");
+    }
+    move(d, 'B');
+    move(d, 37); // Left, Enter
+    move(d, 13);
+    draw(pixels, d);
+    if (d.page != Settings || pixels[183 * XSX_WIDTH + 54] != color(69, 224, 183) ||
+        !readProcUint("/proc/meminfo", "MemAvailable:"))
+        fail("Dashboard settings rendering failed\n");
+    logline("Dashboard profile and settings checks passed\n");
+}
 extern "C" __attribute__((used)) int run(long argc)
 {
     const bool test = argc > 1;
     auto *pixels = framebuffer();
+    if (test)
+        testPanels(pixels);
     Dashboard state{};
     logline("XSX-VM original test dashboard started\n");
     for (;;)

@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import queue
 import subprocess
-import tempfile
+import sys
 import threading
 import zlib
 
@@ -13,6 +13,11 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 KEYS = {"Up": "up", "Down": "down", "Left": "left", "Right": "right", "Return": "ret",
         "Escape": "esc", "space": "spc", "Tab": "tab"}
+DESKTOP_KEYS = {k: v for k, v in KEYS.items() if k != "Tab"}
+DESKTOP_KEYS.update(BackSpace="back", b="back", B="back")
+DESKTOP_COMMANDS = {"pause": b"P", "resume": b"R", "stop": b"X", "key esc": b"X",
+                    "key left": b"\x25", "key up": b"\x26", "key right": b"\x27", "key down": b"\x28",
+                    "key ret": b"\r", "key back": b"\x08", "key spc": b" "}
 COMMANDS = {"pause", "resume", "stop", *("key " + key for key in KEYS.values())}
 MAX_FRAME = 4096 * 4096 * 3 + 64
 
@@ -50,28 +55,59 @@ def read_message(pipe):
     return "frame", Image.frombytes("RGB", (width, height), pixels)
 
 
+def dashboard_events(pipe):
+    """Only the native dashboard child writes this 640×360 RGBA stream."""
+    last = None
+    while tag := pipe.read(1):
+        if tag in (b"P", b"R"):
+            yield "state", "paused" if tag == b"P" else "running"
+            continue
+        if tag != b"F":
+            raise ValueError("Unknown dashboard message")
+        frame = pipe.read(640 * 360 * 4)
+        if len(frame) != 640 * 360 * 4:
+            raise ValueError("Incomplete dashboard frame")
+        if last is None:
+            yield "state", "running"
+        if frame != last:
+            yield "frame", Image.frombytes("RGB", (640, 360), frame, "raw", "RGBX")
+            last = frame
+
+
 class Session:
     def __init__(self, profile):
-        if profile not in ("m11", "m12"):
+        if profile not in ("m11", "m12", "ssd", "dashboard", "windows", "ubuntu"):
             raise ValueError("Unknown research guest")
-        self.events = queue.SimpleQueue()
-        self.errors = tempfile.TemporaryFile()
-        try:
-            self.process = subprocess.Popen(
-                ["wsl.exe", "-d", "Ubuntu", "--", "python3", "-B", "tools/vm_guest.py", profile],
-                cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.errors,
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        except OSError:
-            self.errors.close()
-            raise
+        self.dashboard = profile == "dashboard"
+        self.desktop = profile in ("windows", "ubuntu")
+        self.events = queue.Queue(maxsize=48)
+        if self.dashboard:
+            args = [str(ROOT / "build/Release/xsx.exe"), "dashboard-console"]
+        elif self.desktop:
+            args = [sys.executable, "-B", "-m", "tools.desktop_guest", profile]
+        else:
+            args = ["wsl.exe", "-d", "Ubuntu", "--", "python3", "-B", "tools/vm_guest.py", profile]
+        self.process = subprocess.Popen(args, cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                        stderr=subprocess.PIPE, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        self.logger = threading.Thread(target=self.read_log, daemon=True)
+        self.logger.start()
         threading.Thread(target=self.receive, daemon=True).start()
+
+    def read_log(self):
+        with self.process.stderr as stream:
+            for line in stream:
+                self.events.put(("log", line.decode("utf-8", "replace").replace("\0", "")))
 
     def receive(self):
         proc = self.process
         try:
             with proc.stdout:
-                while (event := read_message(proc.stdout)) is not None:
-                    self.events.put(event)
+                if self.dashboard:
+                    for event in dashboard_events(proc.stdout):
+                        self.events.put(event)
+                else:
+                    while (event := read_message(proc.stdout)) is not None:
+                        self.events.put(event)
         except (ValueError, OSError, zlib.error) as exc:
             self.events.put(("error", f"Cannot read guest display. {exc}"))
         finally:
@@ -84,19 +120,18 @@ class Session:
             except subprocess.TimeoutExpired:
                 proc.kill()
                 proc.wait()
-            with self.errors:
-                if proc.returncode:
-                    self.errors.seek(0)
-                    detail = self.errors.read(2048).decode("utf-8", "replace").replace("\0", "").strip()
-                    if detail:
-                        self.events.put(("log", detail))
+            self.logger.join()
             self.events.put(("exit", proc.returncode))
 
     def send(self, command):
-        if command not in COMMANDS:
+        if self.desktop:
+            from .desktop_guest import is_desktop_input
+            if command not in ("pause", "resume", "stop") and not is_desktop_input(command):
+                raise ValueError("Unknown desktop control")
+        elif command not in (DESKTOP_COMMANDS if self.dashboard else COMMANDS):
             raise ValueError("Unknown VM control")
         try:
-            self.process.stdin.write((command + "\n").encode("ascii"))
+            self.process.stdin.write(DESKTOP_COMMANDS[command] if self.dashboard else (command + "\n").encode("ascii"))
             self.process.stdin.flush()
         except (OSError, ValueError):
             return False  # The reader reports process exit and any diagnostic.

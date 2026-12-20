@@ -1,21 +1,50 @@
-param([switch]$CheckOnly, [switch]$Dashboard)
+param(
+    [switch]$CheckOnly,
+    [switch]$Dashboard,
+    [switch]$Monitor,
+    [switch]$Workstation,
+    [ValidateSet('dashboard', 'm11', 'm12', 'ssd', 'ubuntu', 'windows')]
+    [string]$Profile,
+    [ValidateSet('start', 'home', 'monitor')]
+    [string]$View,
+    [switch]$PowerOn
+)
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
 $env:PYTHONDONTWRITEBYTECODE = '1'
 
 try {
+    if (@($CheckOnly, $Dashboard, $Monitor, $Workstation).Where({ $_.IsPresent }).Count -gt 1) {
+        throw 'Choose one launch mode.'
+    }
+    if (($CheckOnly -or $Monitor -or $Dashboard) -and ($Profile -or $View -or $PowerOn)) {
+        throw 'Use -Profile, -View or -PowerOn with Workstation only.'
+    }
+    if ($View -and ($Profile -or $PowerOn)) {
+        throw 'Choose a Workstation view or a guest profile.'
+    }
     if (!(Test-Path -LiteralPath 'build\CMakeCache.txt' -PathType Leaf)) {
         cmake -S . -B build
         if ($LASTEXITCODE) { throw "CMake configuration failed ($LASTEXITCODE)" }
     }
     Write-Host 'Building XSX-VM from the current project...'
-    cmake --build build --config Release --target xsx
+    $targets = @('xsx')
+    $openWorkstation = !$CheckOnly -and !$Monitor
+    if ($openWorkstation) { $targets += @('signed_boot', 'platform_boot', 'ssd_boot') }
+    cmake --build build --config Release --target @targets
     if ($LASTEXITCODE) { throw "XSX-VM build failed ($LASTEXITCODE)" }
 
-    if ($Dashboard) {
-        Write-Host 'Starting the original Linux research-guest dashboard...'
-        & (Join-Path $PSScriptRoot 'build\Release\xsx.exe') dashboard
-        if ($LASTEXITCODE) { throw "Dashboard exited with code $LASTEXITCODE" }
+    if ($openWorkstation) {
+        if ($Dashboard -or $Profile -or $PowerOn) {
+            if (!$Profile) { $Profile = 'dashboard' }
+            $options = @('--profile', $Profile.ToLowerInvariant())
+            if ($Dashboard -or $PowerOn) { $options += '--power-on' }
+        } else {
+            if (!$View) { $View = 'start' }
+            $options = @('--view', $View.ToLowerInvariant())
+        }
+        python -B -m tools.workstation @options
+        if ($LASTEXITCODE) { throw "Workstation exited with code $LASTEXITCODE" }
         exit 0
     }
 
@@ -31,6 +60,6 @@ try {
     }
 } catch {
     Write-Host $_ -ForegroundColor Red
-    if (!$CheckOnly) { Read-Host 'Press Enter to close' | Out-Null }
+    if (!$CheckOnly -and !$Monitor) { Read-Host 'Press Enter to close' | Out-Null }
     exit 1
 }

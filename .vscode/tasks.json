@@ -2,11 +2,52 @@
   "version": "2.0.0",
   "tasks": [
     {
+      "label": "vm:workstation",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-File", "${workspaceFolder}/launch-xsx.ps1", "-Workstation"],
+      "detail": "Build the local guest targets and open the XSX Workstation start page.",
+      "problemMatcher": []
+    },
+    {
+      "label": "vm:workstation-power-on",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-File", "${workspaceFolder}/launch-xsx.ps1", "-Workstation", "-Profile", "${input:workstationProfile}", "-PowerOn"],
+      "detail": "Choose a guest and power it on from XSX Workstation.",
+      "problemMatcher": []
+    },
+    {
+      "label": "vm:workstation-home",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-File", "${workspaceFolder}/launch-xsx.ps1", "-Workstation", "-View", "home"],
+      "detail": "Open the Xbox Home handoff review in Workstation.",
+      "problemMatcher": []
+    },
+    {
+      "label": "vm:workstation-monitor",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-File", "${workspaceFolder}/launch-xsx.ps1", "-Workstation", "-View", "monitor"],
+      "detail": "Open the research session monitor in Workstation.",
+      "problemMatcher": []
+    },
+    {
       "label": "vm:check-release",
       "type": "process",
       "command": "pwsh",
       "args": ["-NoProfile", "-File", "${workspaceFolder}/tools/check.ps1"],
       "detail": "Run the full Release suite after building. Keep m21_chain separate from the other users of the test SSD.",
+      "problemMatcher": []
+    },
+    {
+      "label": "vm:test-workstation",
+      "type": "process",
+      "command": "python",
+      "args": ["-B", "-m", "unittest", "-v", "tools.test_workstation"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "detail": "Run the focused XSX Workstation regression tests.",
       "problemMatcher": []
     },
     {
@@ -49,6 +90,13 @@
     { "label": "sx:recover", "type": "shell", "command": "python tools/recover.py" }
   ],
   "inputs": [
+    {
+      "id": "workstationProfile",
+      "type": "pickString",
+      "description": "Choose a Workstation guest to power on",
+      "options": ["dashboard", "m11", "m12", "ssd", "ubuntu", "windows"],
+      "default": "dashboard"
+    },
     { "id": "route", "type": "pickString", "options": ["A", "B"], "default": "B" }
   ]
 }

@@ -9,6 +9,14 @@ struct Machine64
     size_t ram_size{};
     // Opt in before init(). A zero count leaves the partition defaults alone.
     WHV_SYNTHETIC_PROCESSOR_FEATURES_BANKS syntheticFeatures{};
+    UINT64 referenceTime() const
+    {
+        UINT64 ticks{};
+        UINT32 written{};
+        check(WHvGetPartitionProperty(h, WHvPartitionPropertyCodeReferenceTime, &ticks, sizeof ticks, &written));
+        require(written == sizeof ticks);
+        return ticks;
+    }
     ~Machine64()
     {
         while (created)

@@ -1,0 +1,4 @@
+# Keep local provider files and materials out of the repository.
+/*
+!/.gitignore
+!/ISO-plan.md

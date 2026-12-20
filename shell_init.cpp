@@ -68,6 +68,8 @@ extern "C" void startup()
     must("mount", "-t", "sysfs", "sysfs", "/sys");
     must("grep", "-qx", "0-7", "/sys/devices/system/cpu/online");
     must("echo", "ONLINE=0-7");
+    must("grep", "-w", "acpi_pm", "/sys/devices/system/clocksource/clocksource0/available_clocksource");
+    must("echo", "ACPI_PM_READY");
     must("grep", "MemTotal", "/proc/meminfo");
     must("awk", "/MemTotal/{ok=$2>900000} END{exit !ok}", "/proc/meminfo");
     run("date", "-u");

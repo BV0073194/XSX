@@ -122,15 +122,6 @@ inline WHV_SYNTHETIC_PROCESSOR_FEATURES_BANKS serviceFeatures()
     return requested;
 }
 
-inline UINT64 referenceTime(const Machine64 &vm)
-{
-    UINT64 ticks{};
-    UINT32 written{};
-    check(WHvGetPartitionProperty(vm.h, WHvPartitionPropertyCodeReferenceTime, &ticks, sizeof ticks, &written));
-    require(written == sizeof ticks);
-    return ticks;
-}
-
 inline WHV_X64_IO_PORT_ACCESS_CONTEXT resumeProbe(Machine64 &vm, unsigned vp, UINT64 &next)
 {
     WHV_REGISTER_NAME rip = WHvX64RegisterRip;
@@ -158,9 +149,9 @@ inline UINT64 startServices(Machine64 &vm, UINT64 entry)
     for (unsigned vp = 0; vp < vm.created; ++vp)
     {
         UINT64 next = entry;
-        const auto before = referenceTime(vm);
+        const auto before = vm.referenceTime();
         const auto reply = resumeProbe(vm, vp, next);
-        const auto after = referenceTime(vm);
+        const auto after = vm.referenceTime();
         require(reply.PortNumber == 0xeb && UINT32(reply.Rax) == vp);
         require(samples[vp] >= before && samples[vp] <= after && samples[vp] > (vp ? samples[vp - 1] : 0));
         if (!vp)
@@ -226,11 +217,11 @@ struct DisplaySession
     void submit(unsigned buttons)
     {
         const auto lastFrame = box.frameTicks;
-        const auto before = referenceTime(vm);
+        const auto before = vm.referenceTime();
         auto reply = exchange(++sequence, buttons);
         require(reply.PortNumber == 0xea && UINT32(reply.Rax) == sequence && box.acknowledged == sequence &&
                 box.previous == buttons && box.focus < 4 && box.active < 16);
-        require(box.frameTicks > lastFrame && box.frameTicks >= before && box.frameTicks <= referenceTime(vm));
+        require(box.frameTicks > lastFrame && box.frameTicks >= before && box.frameTicks <= vm.referenceTime());
     }
 
     UINT64 frameMilliseconds() const { return box.frameTicks / 10000; }
@@ -265,9 +256,9 @@ inline void checkClockResume(DisplaySession &session, bool report)
     auto &vm = session.vm;
     session.expect(0, 0, 0);
     check(WHvSuspendPartitionTime(vm.h));
-    const auto paused = referenceTime(vm);
+    const auto paused = vm.referenceTime();
     Sleep(15);
-    const auto stillPaused = referenceTime(vm);
+    const auto stillPaused = vm.referenceTime();
     check(WHvResumePartitionTime(vm.h));
     require(paused >= session.box.frameTicks && stillPaused == paused);
     session.expect(0, 0, 0);

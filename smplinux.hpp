@@ -51,6 +51,8 @@ struct LinuxSmp : LinuxVM
             cout.put(char(val));
         if (val == 10)
         {
+            if (line == "ACPI_PM_READY")
+                pmReady = pmTimer.reads >= 2 && pmTimer.advanced;
             if ((line == "SHELL_READY" || (dashboard && line == "DASHBOARD_READY")) && !ready)
             {
                 ready = true;
@@ -80,7 +82,8 @@ struct LinuxSmp : LinuxVM
         if (ready)
             cout.flush();
     }
-    WORD pmEnable = 0;
+    AcpiPmTimer pmTimer;
+    bool pmReady = false;
     BYTE mask = 255;
     VirtioBlock disk;
     VirtioNet net;
@@ -162,7 +165,24 @@ struct LinuxSmp : LinuxVM
         BYTE val = BYTE(p.Rax);
         UINT32 result = 0xffffffff;
         unsigned value = UINT32(p.Rax) & (a.AccessSize == 1 ? 255u : a.AccessSize == 2 ? 65535u : 0xffffffffu);
-        if (port >= 0xcfc && port <= 0xcff && (cfg & 0xffffff00) == 0x80001000)
+        if (port == AcpiPmTimer::port)
+        {
+            if (!a.IsWrite && a.AccessSize == 4)
+                result = pmTimer.read(vm.referenceTime());
+        }
+        else if (port == 0x600 || port == 0x602)
+        {
+            pmTimer.sample(vm.referenceTime());
+            if (!a.IsWrite)
+                result = port == 0x600 ? unsigned(pmTimer.status) : pmTimer.enabled;
+            else if (port == 0x600)
+                pmTimer.clear(value);
+            else
+                pmTimer.enabled = WORD(value);
+            if (pmTimer.requestInterrupt())
+                irq(0x39); // SCI, IRQ 9 in the FADT
+        }
+        else if (port >= 0xcfc && port <= 0xcff && (cfg & 0xffffff00) == 0x80001000)
         {
             result = net.pci((cfg & 0xfc) + port - 0xcfc, a.IsWrite, value);
         }
@@ -198,9 +218,6 @@ struct LinuxSmp : LinuxVM
                     tx = true;
                     irq(0x34);
                 }
-                break;
-            case 0x602:
-                pmEnable = WORD(value);
                 break;
             case 0x70:
                 cmos.index = val & 127;
@@ -244,12 +261,6 @@ struct LinuxSmp : LinuxVM
                 break;
             case 0x71:
                 result = cmos.read();
-                break;
-            case 0x602:
-                result = pmEnable;
-                break;
-            case 0x600:
-                result = 0;
                 break;
             case 0x604:
                 result = 1;
@@ -330,6 +341,19 @@ struct LinuxSmp : LinuxVM
     void runSmp()
     {
         load(true);
+        if (dashboardTest)
+        {
+            AcpiPmTimer::test();
+            // All VPs are stopped. Check the clock before handing it to Linux.
+            check(WHvSuspendPartitionTime(vm.h));
+            const auto paused = AcpiPmTimer::ticks(vm.referenceTime());
+            Sleep(15);
+            const auto frozen = AcpiPmTimer::ticks(vm.referenceTime());
+            check(WHvResumePartitionTime(vm.h));
+            Sleep(5);
+            verify(frozen == paused && AcpiPmTimer::ticks(vm.referenceTime()) > paused);
+            cout << "PASS ACPI PM timer wrap, status, suspend and resume" << endl;
+        }
         disk.open(vm.ram, interactive);
         if (disk.fresh)
         {
@@ -373,7 +397,17 @@ struct LinuxSmp : LinuxVM
                     {
                         assignHostCpuSet(hostCpuSets[id].id);
                         while (!stop)
-                            step(id);
+                        {
+                            if (gpu.console && gpu.console->freeze)
+                            {
+                                ++gpu.console->parked;
+                                while (gpu.console->freeze && !stop)
+                                    Sleep(2);
+                                --gpu.console->parked;
+                            }
+                            else
+                                step(id);
+                        }
                     }
                     catch (HRESULT hr)
                     {
@@ -394,9 +428,41 @@ struct LinuxSmp : LinuxVM
         auto end = GetTickCount64() + (interactive ? 1800000 : 20000);
         while (!stop && GetTickCount64() < end)
         {
+            const auto pausedAt = gpu.console && gpu.console->paused ? GetTickCount64() : 0;
             Sleep(5);
+            try
+            {
+                lock_guard guard(lock);
+                if (pmTimer.enabled & 1)
+                {
+                    pmTimer.sample(vm.referenceTime());
+                    if (pmTimer.requestInterrupt())
+                        irq(0x39);
+                }
+            }
+            catch (HRESULT hr)
+            {
+                cerr << "ACPI timer error " << hex << hr << endl;
+                failed = stop = true;
+                break;
+            }
             if (pending)
                 WHvCancelRunVirtualProcessor(vm.h, 0, 0);
+            if (gpu.console)
+            {
+                try
+                {
+                    gpu.console->poll(vm.h);
+                    if (pausedAt)
+                        end += GetTickCount64() - pausedAt;
+                }
+                catch (HRESULT hr)
+                {
+                    cerr << "Dashboard console error " << hex << hr << endl;
+                    failed = stop = true;
+                }
+                continue;
+            }
             if (interactive)
             {
                 lock_guard guard(lock);
@@ -441,6 +507,9 @@ struct LinuxSmp : LinuxVM
             Sleep(2);
         }
         threads.clear();
+        cout << "ACPI PM timer reads " << pmTimer.reads << " advanced " << pmTimer.advanced << endl;
+        if (dashboardTest)
+            verify(pmReady);
         cout << "VirtIO net ARP " << net.arp << " ICMP " << net.echo << " UDP " << net.udp << endl;
         verify(net.arp && net.echo && net.udp);
         if (graphics)
@@ -457,7 +526,7 @@ struct LinuxSmp : LinuxVM
     }
 };
 inline int smpBoot(bool interactive, bool graphics = false, bool preview = false, bool dashboard = false,
-                   bool dashboardTest = false)
+                   bool dashboardTest = false, DashboardConsole *console = nullptr)
 {
     BOOL present{};
     check(WHvGetCapability(WHvCapabilityCodeHypervisorPresent, &present, sizeof present, nullptr));
@@ -475,6 +544,7 @@ inline int smpBoot(bool interactive, bool graphics = false, bool preview = false
         guest.dashboardTest = dashboardTest;
         guest.gpu.dashboard = dashboard;
         guest.gpu.dashboardTest = dashboardTest;
+        guest.gpu.console = console;
         guest.gpu.visible = interactive || preview;
         guest.gpu.preview = preview;
         guest.marker = "xsx-" + to_string(nonce);
