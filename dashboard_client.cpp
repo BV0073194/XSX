@@ -203,11 +203,13 @@ static void drawDataEntries(volatile u32 *p, int x, int y)
     long n = sys(217, fd, (long)buf, sizeof(buf), 0, 0, 0);
     sys(3, fd, 0, 0, 0, 0, 0);
     int shown = 0;
-    for (long pos = 0; pos + 19 <= n && shown < 5;)
+    char firstFile[64] = {};
+    for (long pos = 0; pos + 19 <= n && shown < 4;)
     {
         unsigned short reclen = (u8)buf[pos + 16] | (unsigned short)((u8)buf[pos + 17] << 8);
         if (reclen < 19 || pos + reclen > n)
             break;
+        u8 dtype = (u8)buf[pos + 18];
         const char *name = buf + pos + 19;
         pos += reclen;
         if (name[0] == '.' && (name[1] == 0 || (name[1] == '.' && name[2] == 0)))
@@ -222,11 +224,48 @@ static void drawDataEntries(volatile u32 *p, int x, int y)
             upper[k++] = ch;
         }
         upper[k] = 0;
+        if (!firstFile[0] && (dtype == 8 || dtype == 0))
+        {
+            int c = 0;
+            while (name[c] && c < 63)
+            {
+                firstFile[c] = name[c];
+                ++c;
+            }
+            firstFile[c] = 0;
+        }
         text(p, x, y + shown * 15, upper, 1, color(69, 224, 183));
         ++shown;
     }
     if (!shown)
         text(p, x, y, "EMPTY EXT2 VOLUME", 1, color(139, 162, 183));
+    else if (firstFile[0])
+    {
+        long ffd = sys(2, (long)firstFile, 0, 0, 0, 0, 0);
+        if (ffd >= 0)
+        {
+            char raw[48];
+            long rn = sys(0, ffd, (long)raw, 42, 0, 0, 0);
+            sys(3, ffd, 0, 0, 0, 0, 0);
+            if (rn > 0)
+            {
+                char line[44];
+                int out = 0;
+                for (long i = 0; i < rn && raw[i] != '\n' && raw[i] != '\r'; ++i)
+                {
+                    char ch = raw[i];
+                    if (ch >= 'a' && ch <= 'z')
+                        ch = char(ch - 'a' + 'A');
+                    else if (ch < 32 || ch > 126)
+                        ch = '.';
+                    line[out++] = ch;
+                }
+                line[out] = 0;
+                text(p, x, 266, "PREVIEW", 1, color(139, 162, 183));
+                text(p, x, 281, line, 1, color(242, 247, 252));
+            }
+        }
+    }
 }
 static unsigned readProcUint(const char *path, const char *prefix)
 {
