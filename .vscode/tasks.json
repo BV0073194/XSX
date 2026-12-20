@@ -1,0 +1,13 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    { "label": "sx:stage",   "type": "shell", "command": "python tools/sx.py stage ${input:route} --dry-run" },
+    { "label": "sx:serve",   "type": "shell", "command": "python tools/sx.py serve", "isBackground": true },
+    { "label": "sx:run",     "type": "shell", "command": "ncat -lvnp 7070" },
+    { "label": "sx:collect", "type": "shell", "command": "python tools/sx.py collect" },
+    { "label": "sx:recover", "type": "shell", "command": "python tools/recover.py" }
+  ],
+  "inputs": [
+    { "id": "route", "type": "pickString", "options": ["A", "B"], "default": "B" }
+  ]
+}

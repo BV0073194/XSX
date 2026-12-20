@@ -1,0 +1,22 @@
+xsx-agent-kit
+=============
+
+Extract over C:\Users\legos\Documents\XSX. Every path below is relative to that root.
+
+  AGENTS.md                                   -> C:\Users\legos\Documents\XSX\AGENTS.md
+  .github\copilot-instructions.md             -> C:\Users\legos\Documents\XSX\.github\copilot-instructions.md
+  .github\instructions\payload.instructions.md-> C:\Users\legos\Documents\XSX\.github\instructions\payload.instructions.md
+  .vscode\tasks.json                          -> C:\Users\legos\Documents\XSX\.vscode\tasks.json
+  .vscode\settings.json                       -> merge, do not overwrite, if one exists
+  docs\platform\*                             -> C:\Users\legos\Documents\XSX\docs\platform\
+  src\payload\payload_entry.c                 -> C:\Users\legos\Documents\XSX\src\payload\payload_entry.c
+  tools\sx.py                                 -> C:\Users\legos\Documents\XSX\tools\sx.py
+  tools\recover.py                            -> C:\Users\legos\Documents\XSX\tools\recover.py
+  logs\.gitkeep                               -> C:\Users\legos\Documents\XSX\logs\.gitkeep
+
+Order of operations:
+1. Extract.
+2. dir /a to confirm .github and .vscode landed (Explorer hides dotfolders).
+3. git add -A ; git commit -m "agent kit".
+4. Push if you are using github.com Copilot, so #file: resolves.
+5. Re-send the context-reset message.

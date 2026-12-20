@@ -15,3 +15,10 @@ m17/__pycache__/
 __pycache__/
 scratch/
 *.diff
+
+# exploit kit
+out/
+bin/
+logs/*.jsonl
+*.log
+*.bak
