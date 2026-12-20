@@ -31,7 +31,7 @@ if errorlevel 6 (
 )
 if errorlevel 5 (
   pushd "%ROOT%"
-  python "tools\check_home.py"
+  python -m tools.check_home
   popd
   pause
   goto menu
