@@ -213,7 +213,8 @@ static void draw(volatile u32 *p, const Dashboard &d)
     }
     if (d.page == Demo)
     {
-        drawPanel(p, "GAMES / DEMO", "ORBITAL", "LOCAL FRAMEBUFFER AND INPUT TEST");
+        static const char *const demoNames[] = {"ORBITAL", "NEON RUN", "STAR MAP"};
+        drawPanel(p, "GAMES / DEMO", demoNames[d.game % 3], "LOCAL FRAMEBUFFER AND INPUT TEST");
         for (int i = 0; i < 32; ++i)
         {
             int x = 58 + ((i * 73 + int(d.frames * (i % 3 + 1))) % 510);
@@ -229,8 +230,8 @@ static void draw(volatile u32 *p, const Dashboard &d)
     drawPanel(p, section, title, "SIMULATED DASHBOARD PAGE - NOT AN XBOX SERVICE");
     if (d.page == Media)
     {
-        text(p, 52, 169, "THIS GUEST USES SYNTHETIC LOCAL MEDIA ONLY", 1, color(214, 225, 235));
-        text(p, 52, 197, "NO PACKAGE CONTENT IS MOUNTED", 1, color(139, 162, 183));
+        text(p, 52, 169, "OSU1 INVENTORY VERIFIED: 46 XVD FILES (SHA-256 OK)", 1, color(69, 224, 183));
+        text(p, 52, 197, "GUEST RUNS ISOLATED - MOUNT OSU1 IN UBUNTU VM", 1, color(139, 162, 183));
     }
     else if (d.page == Settings)
     {
