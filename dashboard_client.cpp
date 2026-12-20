@@ -214,12 +214,46 @@ static void draw(volatile u32 *p, const Dashboard &d)
     if (d.page == Demo)
     {
         static const char *const demoNames[] = {"ORBITAL", "NEON RUN", "STAR MAP"};
-        drawPanel(p, "GAMES / DEMO", demoNames[d.game % 3], "LOCAL FRAMEBUFFER AND INPUT TEST");
-        for (int i = 0; i < 32; ++i)
+        const int mode = d.game % 3;
+        drawPanel(p, "GAMES / DEMO", demoNames[mode], "LOCAL FRAMEBUFFER AND INPUT TEST");
+        if (mode == 0)
         {
-            int x = 58 + ((i * 73 + int(d.frames * (i % 3 + 1))) % 510);
-            int y = 158 + ((i * 37) % 105);
-            rect(p, x, y, i % 4 == 0 ? 3 : 2, 2, accents[i % 4]);
+            outline(p, 210, 152, 220, 112, color(42, 68, 96), 1);
+            outline(p, 250, 170, 140, 76, color(69, 224, 183), 1);
+            for (int i = 0; i < 16; ++i)
+            {
+                int t = int(d.frames * 2 + i * 40) % 640;
+                int leg = t / 160;
+                int off = t % 160;
+                int x = leg == 0 ? 210 + (off * 220) / 160 :
+                        leg == 1 ? 430 :
+                        leg == 2 ? 430 - (off * 220) / 160 : 210;
+                int y = leg == 0 ? 152 :
+                        leg == 1 ? 152 + (off * 112) / 160 :
+                        leg == 2 ? 264 : 264 - (off * 112) / 160;
+                rect(p, x - 2, y - 2, 5, 5, accents[i % 4]);
+            }
+        }
+        else if (mode == 1)
+        {
+            for (int row = 0; row < 6; ++row)
+            {
+                int y = 160 + row * 17;
+                rect(p, 54, y + 6, 530, 1, color(34, 56, 82));
+                int x = 54 + ((int(d.frames) * (row + 2) * 2 + row * 89) % 500);
+                rect(p, x, y, 28, 7, accents[row % 4]);
+            }
+        }
+        else
+        {
+            for (int i = 0; i < 48; ++i)
+            {
+                int speed = (i % 3) + 1;
+                int x = 58 + ((i * 73 + int(d.frames) * speed) % 516);
+                int y = 154 + ((i * 37) % 110);
+                int sz = speed == 3 ? 3 : 2;
+                rect(p, x, y, sz, sz, speed == 3 ? color(242, 247, 252) : accents[i % 4]);
+            }
         }
         text(p, 53, 275, "B RETURNS TO LIBRARY", 1, color(69, 224, 183));
         return;
