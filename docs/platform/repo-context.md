@@ -11,7 +11,7 @@ Pre-existing, in scope for reference. Do not rewrite.
 | `recovery_stage.hpp`, `recovery_index.hpp`, `recovery_guest.cpp` | Recovery staging | Tier 2, not a Tier 1 dependency |
 | `accelerated.hpp`, `scanout.hpp`, `xsx_gpu.h` | GPU/scanout | Untouched by Tier 1 |
 | `OSU1_ZipDrop/` | Offline update payloads, gitignored | Build gate source |
-| `keys/` | `private.pem`/`public.pem`, `*.key` gitignored | Local signing |
+| `keys/` | `tools/check.ps1` checks the research public key. The build signer generates fresh Ed25519 keys in memory. | The local `private.pem` is ignored. Earlier commits still contain it. |
 | `CMakeLists.txt`, `build/` | Host build | Untouched by Tier 1 |
 | `.ai-hub/` | Cross-agent context and handoff log | Read at session start |
 

@@ -53,6 +53,11 @@ def show(launch,monitor,events):
         block(24,440+i*23,322,1,"#24384f")
     fields["scale"]=label(341,441,"",12,muted,"ne")
     label(24,555,"FIRMWARE TRACE",13,mint,bold=True)
+    cad_btn=tk.Button(root,text="Ctrl+Alt+Del",bg=card,fg=mint,activebackground="#24384f",
+                      activeforeground=text,relief="flat",bd=0,cursor="hand2",
+                      font=("Segoe UI",-int(11*scale),"bold"),
+                      command=lambda:setattr(events,"send_cad",True))
+    canvas.create_window(346,int(552*scale),window=cad_btn,anchor="ne",width=106,height=int(24*scale))
     fields["firmware"]=label(24,580,"Waiting for QEMU",16,text,bold=True)
     label(24,627,"QMP   /   1 s samples   /   No network",13,muted)
     label(24,650,"Shut down from Windows to end the session.",13,muted)

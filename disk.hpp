@@ -1,5 +1,6 @@
 #pragma once
 #include <span>
+#include "disk_image.hpp"
 // Private, fixed-size image beside the executable. Sector zero is host metadata.
 struct VirtualDisk
 {
@@ -10,7 +11,7 @@ struct VirtualDisk
     {
         if (sector == 0 || sector >= 128)
             return false;
-        transfer(write, sector, block.data());
+        transfer(file, write, sector, block.data());
         return true;
     }
 
@@ -25,42 +26,34 @@ struct VirtualDisk
     }
 
   private:
-    void transfer(bool write, unsigned sector, void *buffer)
+    static void transfer(HANDLE handle, bool write, unsigned sector, void *buffer)
     {
         require(sector < 128);
-        require(SetFilePointer(file, 512 * sector, nullptr, FILE_BEGIN) != INVALID_SET_FILE_POINTER);
+        require(SetFilePointer(handle, 512 * sector, nullptr, FILE_BEGIN) != INVALID_SET_FILE_POINTER);
         DWORD done = 0;
-        require(write ? WriteFile(file, buffer, 512, &done, nullptr) : ReadFile(file, buffer, 512, &done, nullptr));
+        require(write ? WriteFile(handle, buffer, 512, &done, nullptr)
+                      : ReadFile(handle, buffer, 512, &done, nullptr));
         require(done == 512);
         if (write)
-            require(FlushFileBuffers(file));
+            require(FlushFileBuffers(handle));
     }
 
   public:
     void open(bool linuxImage = false)
     {
-        wchar_t path[MAX_PATH]{};
-        auto n = GetModuleFileNameW(nullptr, path, MAX_PATH);
-        require(n && n < MAX_PATH);
-        wstring name(path);
-        name += linuxImage ? L".linux.disk" : L".m4.disk";
-        file = CreateFileW(name.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_ALWAYS,
-                           FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
-        auto existing = GetLastError() == ERROR_ALREADY_EXISTS;
-        require(file != INVALID_HANDLE_VALUE);
-        BY_HANDLE_FILE_INFORMATION info{};
-        require(GetFileInformationByHandle(file, &info) && info.nNumberOfLinks == 1 &&
-                !(info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT));
+        require(file == INVALID_HANDLE_VALUE);
+        constexpr DWORD bytes = 65536;
+        PendingDiskImage image(linuxImage ? L".linux.disk" : L".m4.disk", bytes);
+        auto handle = image.file.get();
         array<BYTE, 512> header{}, expected{};
         memcpy(expected.data(), linuxImage ? "XSXVM5-DISK" : "XSXVM4-DISK", 11);
-        if (!existing)
+        if (image.fresh)
         {
-            require(SetFilePointer(file, 65536, nullptr, FILE_BEGIN) == 65536 && SetEndOfFile(file));
-            transfer(true, 0, expected.data());
+            require(SetFilePointer(handle, bytes, nullptr, FILE_BEGIN) == bytes && SetEndOfFile(handle));
+            transfer(handle, true, 0, expected.data());
         }
-        else
-            require(info.nFileSizeHigh == 0 && info.nFileSizeLow == 65536);
-        transfer(false, 0, header.data());
+        transfer(handle, false, 0, header.data());
         require(header == expected);
+        file = image.file.release();
     }
 };

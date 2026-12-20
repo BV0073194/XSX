@@ -119,6 +119,13 @@ class Monitor:
         if opts.observe and elapsed>=self.captured+5 and elapsed<=180 and not (folder/"end-capture").exists():
             self.call("screendump",filename="boot-screen.png",format="png")
             self.captured = elapsed
+        if getattr(events,"send_cad",False):
+            events.send_cad=False
+            self.call("send-key",keys=[
+                {"type":"qcode","data":"ctrl"},
+                {"type":"qcode","data":"alt"},
+                {"type":"qcode","data":"delete"},
+            ])
         return dict(state=state,seconds=elapsed,cpus=self.cpus,ram=self.ram,capacity=self.capacity,
                     read=read,write=write,read_rate=(read-oldrd)/dt,write_rate=(write-oldwr)/dt,
                     host_cores=load,resets=self.resets,firmware=self.last,accelerator=accel)

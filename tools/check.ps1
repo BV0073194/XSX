@@ -20,6 +20,7 @@ Invoke-Checked python @('-B','-m','unittest','-v','m28.test_platform_report')
 Invoke-Checked python @('-B','-m','unittest','-v','m28.test_boot_inventory')
 Invoke-Checked python @('-B','-m','unittest','-v','m28.test_vbi')
 Invoke-Checked python @('-B','-m','unittest','-v','m28.test_system_vbi')
+Invoke-Checked python @('-B','-m','unittest','-v','tools.test_check_home')
 Invoke-Checked cmake @('--build','build','--config','Release','--target','xsx')
 Invoke-Checked '.\build\Release\boot_services_test.exe' @()
 Invoke-Checked cmake @('--build','build','--config','Release','--target','signed_boot','platform_boot','ssd_boot')
@@ -27,6 +28,13 @@ Invoke-Checked wsl.exe @('-d','Ubuntu','--','python3','-B','tools/check-uefi-wsl
 $filter = if ($Quick) { 'signature_pss|m27_handoff' } else { '.*' }
 # m21_chain, m25_provider and m27_handoff exclusively open the same test SSD.
 if (!$Quick) {
+    $plan = & ctest --test-dir build -C Release --show-only=json-v1
+    if ($LASTEXITCODE) { throw 'FAIL Release test discovery' }
+    $names = @((($plan -join "`n") | ConvertFrom-Json).tests.name)
+    $required = @('m21_chain','m22_desktop','m23_test_disk','m23_desktop','m25_provider','m27_handoff','dashboard','signed_probe')
+    $missing = @($required | Where-Object { $_ -notin $names })
+    if ($missing.Count) { throw "FAIL missing Release tests $missing" }
+    Assert-Check ($names.Count -ge 43) "Release test inventory ($($names.Count) tests)"
     Invoke-Checked ctest @('--test-dir','build','-C','Release','--output-on-failure','--no-tests=error','-R','^m21_chain$')
 }
 Invoke-Checked ctest @('--test-dir','build','-C','Release','--output-on-failure','--no-tests=error','-j','2','-E','^m21_chain$','-R',$filter)
@@ -190,6 +198,7 @@ from pathlib import Path
 import sys,json
 from m28.monitor import validate, synthetic_rows, input_reason, VALID
 from m28.platform_report import read_frame
+from tools.check_home import check_session
 d=Path("scratch/m28")
 def read(path):
     return [json.loads(line) for line in path.read_text().splitlines()]
@@ -242,41 +251,10 @@ for name in sorted(subjects):
     if name in ("system.xvd","updater.xvd"):
         print(name,"MediaVerified | SignatureUnchecked | CikUnavailable(no_odk)")
 assert events[-1]["kind"]=="session.end" and events[-1]["evidence"]["verified"]==46
+check_session(events)
+print("PASS research entry addresses, all VP IDs, Xbox decisions and complete per-package transitions")
 print("PASS M28 schema, distinct sources, 46/46 real trees, no unevidenced successes")
 print("BLOCKED Xbox ODK/CIK, package decryption, inner NTFS and PSP key lookup")
 '@ | python -B - $m28
 if ($LASTEXITCODE) { throw 'FAIL M28 evidence' }
-# --- M28 schema & viewer checks ---
-New-Item -ItemType Directory -Force scratch\m28 | Out-Null
-$synthLog = "scratch\m28\synthetic.jsonl"
-
-python -c "import ast, pathlib; ast.parse(pathlib.Path('m28/monitor.py').read_text(encoding='utf-8'))"
-if ($LASTEXITCODE -ne 0) { throw "M28 FAIL: m28/monitor.py syntax error" }
-Write-Output "PASS M28 monitor.py syntax"
-
-$now = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
-$lines = @(
-    @{ seq = 1; time = $now; kind = "media.integrity"; subject = "synthetic.xvd"; status = "MediaVerified"; reason = ""; evidence = @{ fixture = $true } } | ConvertTo-Json -Compress
-    @{ seq = 2; time = $now; kind = "media.signature"; subject = "synthetic.xvd"; status = "SignatureUnchecked"; reason = "no_publisher_key"; evidence = @{ fixture = $true } } | ConvertTo-Json -Compress
-    @{ seq = 3; time = $now; kind = "media.cik"; subject = "synthetic.xvd"; status = "CikUnavailable"; reason = "no_odk"; evidence = @{ fixture = $true } } | ConvertTo-Json -Compress
-)
-Set-Content -Encoding UTF8 -Path $synthLog -Value $lines
-
-$validate = @'
-import json, pathlib, sys
-req = {"seq", "time", "kind", "subject", "status", "reason", "evidence"}
-seen = 0
-for idx, raw in enumerate(pathlib.Path("scratch/m28/synthetic.jsonl").read_text(encoding="utf-8-sig").splitlines(), 1):
-    if not raw.strip():
-        continue
-    ev = json.loads(raw)
-    missing = req - set(ev.keys())
-    assert not missing, f"line {idx}: missing {missing}"
-    assert ev["seq"] == idx, f"line {idx}: non-contiguous seq {ev['seq']}"
-    assert isinstance(ev["evidence"], dict), f"line {idx}: evidence not object"
-    seen += 1
-assert seen > 0, "empty synthetic.jsonl"
-print(f"PASS M28 schema ({seen} events)")
-'@
-$validate | python -
-if ($LASTEXITCODE -ne 0) { throw "M28 FAIL: schema validation failed" }
+& (Join-Path $PSScriptRoot 'check-m28-snippet.ps1')

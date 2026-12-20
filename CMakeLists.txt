@@ -296,7 +296,7 @@ add_custom_command(OUTPUT m20/signed.inc
  DEPENDS boot-lab/auth/release/sign.exe m20/stage.cpp m20/stage.ld m20/abi.hpp m21/launch.hpp m21/abi.hpp m17/boot_handoff.hpp m17/drawing.hpp m18/live.hpp m18/rounds.inc m19/guest.hpp m19/device.hpp VERBATIM)
 target_sources(xsx PRIVATE "${PROJECT_BINARY_DIR}/m20/signed.inc")
 add_test(NAME m20_chain COMMAND xsx m20-test)
-set_tests_properties(m20_chain PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" TIMEOUT 270)
+set_tests_properties(m20_chain PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" TIMEOUT 270 RESOURCE_LOCK lab_ssd)
 
 file(MAKE_DIRECTORY "${PROJECT_BINARY_DIR}/m21")
 add_custom_command(OUTPUT m21/signed.inc
@@ -307,7 +307,7 @@ add_custom_command(OUTPUT m21/signed.inc
  DEPENDS boot-lab/auth/release/sign.exe m21/services.cpp m21/services.ld m21/abi.hpp m17/boot_handoff.hpp m17/drawing.hpp m18/live.hpp m18/rounds.inc m19/guest.hpp m19/device.hpp VERBATIM)
 target_sources(xsx PRIVATE "${PROJECT_BINARY_DIR}/m21/signed.inc")
 add_test(NAME m21_chain COMMAND xsx m21-test)
-set_tests_properties(m21_chain PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" TIMEOUT 270)
+set_tests_properties(m21_chain PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" TIMEOUT 270 RESOURCE_LOCK lab_ssd)
 if(EXISTS "${PROJECT_BINARY_DIR}/recovery.ntfs")
  add_test(NAME m21_recovery_decision COMMAND "${CMAKE_COMMAND}" "-DAPP=$<TARGET_FILE:xsx>"
   "-DMEDIA=${PROJECT_BINARY_DIR}/recovery.ntfs" "-DINVALID_KEY=${PROJECT_BINARY_DIR}/m21/lab-kernel.pub"

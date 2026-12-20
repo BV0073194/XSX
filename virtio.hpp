@@ -1,9 +1,14 @@
 #pragma once
+#include "disk_image.hpp"
 // Legacy VirtIO PCI transport, one split queue. No indirect descriptors or MSI.
 struct VirtioBlock
 {
     static constexpr unsigned capacity = 64u << 20, limit = 1u << 30, N = 128;
     static constexpr UINT32 bar = 0xc000;
+    VirtioBlock() = default;
+    VirtioBlock(const VirtioBlock &) = delete;
+    VirtioBlock &operator=(const VirtioBlock &) = delete;
+
     HANDLE file = INVALID_HANDLE_VALUE;
     BYTE *mem{};
     bool fresh = false;
@@ -21,8 +26,13 @@ struct VirtioBlock
         verify(file == INVALID_HANDLE_VALUE && ram && bytes >= 16384 && backingBytes <= (2u << 30) &&
                first <= backingBytes && bytes <= backingBytes - first && length && length <= INT64_MAX);
         LARGE_INTEGER actual{};
-        verify(GetFileSizeEx(source, &actual) && UINT64(actual.QuadPart) == length);
-        verify(DuplicateHandle(GetCurrentProcess(), source, GetCurrentProcess(), &file, GENERIC_READ, FALSE, 0));
+        if (!GetFileSizeEx(source, &actual))
+            throw HRESULT_FROM_WIN32(GetLastError());
+        verify(UINT64(actual.QuadPart) == length);
+        HANDLE copy;
+        if (!DuplicateHandle(GetCurrentProcess(), source, GetCurrentProcess(), &copy, GENERIC_READ, FALSE, 0))
+            throw HRESULT_FROM_WIN32(GetLastError());
+        file = copy;
         mediumBytes = length;
         dmaStart = first;
         dmaEnd = first + bytes;
@@ -39,34 +49,27 @@ struct VirtioBlock
     }
     void open(BYTE *ram, bool user)
     {
-        mem = ram;
-        wchar_t path[MAX_PATH]{};
-        auto n = GetModuleFileNameW(nullptr, path, MAX_PATH);
-        verify(n && n < MAX_PATH);
-        wstring name(path);
-        name += user ? L".data.vblk" : L".m6-test.vblk";
-        file = CreateFileW(name.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_ALWAYS,
-                           FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
-        fresh = GetLastError() != ERROR_ALREADY_EXISTS;
-        verify(file != INVALID_HANDLE_VALUE);
-        BY_HANDLE_FILE_INFORMATION info{};
-        verify(GetFileInformationByHandle(file, &info) && info.nNumberOfLinks == 1 &&
-               !(info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT));
+        verify(file == INVALID_HANDLE_VALUE && !readOnly && ram);
+        constexpr DWORD bytes = capacity + 4096;
+        PendingDiskImage image(user ? L".data.vblk" : L".m6-test.vblk", bytes);
+        auto handle = image.file.get();
         BYTE signature[16] = "XSXVM6-BLOCK";
         DWORD done{};
-        if (fresh)
+        if (image.fresh)
         {
-            verify(WriteFile(file, signature, sizeof signature, &done, nullptr) && done == sizeof signature);
-            verify(SetFilePointer(file, capacity + 4096, nullptr, FILE_BEGIN) == capacity + 4096 && SetEndOfFile(file));
-            verify(FlushFileBuffers(file));
+            verify(WriteFile(handle, signature, sizeof signature, &done, nullptr) && done == sizeof signature);
+            verify(SetFilePointer(handle, bytes, nullptr, FILE_BEGIN) == bytes && SetEndOfFile(handle));
+            verify(FlushFileBuffers(handle));
         }
         else
         {
             BYTE actual[16]{};
-            verify(info.nFileSizeHigh == 0 && info.nFileSizeLow == capacity + 4096 &&
-                   ReadFile(file, actual, sizeof actual, &done, nullptr) && done == sizeof actual &&
+            verify(ReadFile(handle, actual, sizeof actual, &done, nullptr) && done == sizeof actual &&
                    !memcmp(actual, signature, 16));
         }
+        file = image.file.release();
+        mem = ram;
+        fresh = image.fresh;
     }
     UINT32 pci(unsigned offset, bool write, UINT32 val)
     {

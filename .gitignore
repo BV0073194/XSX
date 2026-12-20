@@ -4,6 +4,7 @@ ds.zip
 OSU1_ZipDrop/
 target/
 *.key
+/keys/private.pem
 *.blob
 *.xvd
 *.ntfs
@@ -22,3 +23,4 @@ bin/
 logs/*.jsonl
 *.log
 *.bak
+keys/*.pem

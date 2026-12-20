@@ -1,6 +1,47 @@
 {
   "version": "2.0.0",
   "tasks": [
+    {
+      "label": "vm:check-release",
+      "type": "process",
+      "command": "pwsh",
+      "args": ["-NoProfile", "-File", "${workspaceFolder}/tools/check.ps1"],
+      "detail": "Run the full Release suite after building. Keep m21_chain separate from the other users of the test SSD.",
+      "problemMatcher": []
+    },
+    {
+      "label": "vm:review-home-handoff",
+      "type": "process",
+      "command": "python",
+      "args": ["-B", "-m", "tools.check_home"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "detail": "Read the latest native evidence and compare all recovery files. Exit 10 means the Xbox handoff is blocked. Exit 2 means the evidence check failed.",
+      "problemMatcher": []
+    },
+    {
+      "label": "vm:check-release-recovery",
+      "type": "process",
+      "command": "${workspaceFolder}/build/Release/xsx.exe",
+      "args": ["xbox-boot", "${workspaceFolder}/build/recovery.ntfs"],
+      "detail": "Run the existing Release research guest and read-only recovery check. Exit 10 means Xbox OS did not start.",
+      "problemMatcher": []
+    },
+    {
+      "label": "vm:build-storage",
+      "type": "process",
+      "command": "cmake",
+      "args": ["--build", "build", "--config", "Release", "--target", "xsx", "xsx_uefi", "xsx23"],
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "vm:test-storage",
+      "type": "process",
+      "command": "ctest",
+      "args": ["--test-dir", "build", "-C", "Release", "--output-on-failure", "--no-tests=error",
+               "-R", "^(reject|virtqueue|net-bounds|m22_desktop|m23_desktop)$"],
+      "dependsOn": "vm:build-storage",
+      "problemMatcher": []
+    },
     { "label": "sx:stage",   "type": "shell", "command": "python tools/sx.py stage ${input:route} --dry-run" },
     { "label": "sx:serve",   "type": "shell", "command": "python tools/sx.py serve", "isBackground": true },
     { "label": "sx:run",     "type": "shell", "command": "ncat -lvnp 7070" },

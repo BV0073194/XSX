@@ -1,0 +1,2 @@
+# Keep the local PEM out of ordinary text diffs and source archives.
+keys/private.pem -diff export-ignore
