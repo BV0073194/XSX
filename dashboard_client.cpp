@@ -191,6 +191,43 @@ static void drawPanel(volatile u32 *p, const char *section, const char *title, c
     text(p, 51, 123, subtitle, 1, color(156, 177, 197));
     footer(p);
 }
+static void drawDataEntries(volatile u32 *p, int x, int y)
+{
+    long fd = sys(2, (long)".", 0x10000, 0, 0, 0, 0);
+    if (fd < 0)
+    {
+        text(p, x, y, "UNABLE TO OPEN /DATA", 1, color(255, 171, 82));
+        return;
+    }
+    char buf[1024];
+    long n = sys(217, fd, (long)buf, sizeof(buf), 0, 0, 0);
+    sys(3, fd, 0, 0, 0, 0, 0);
+    int shown = 0;
+    for (long pos = 0; pos + 19 <= n && shown < 5;)
+    {
+        unsigned short reclen = (u8)buf[pos + 16] | (unsigned short)((u8)buf[pos + 17] << 8);
+        if (reclen < 19 || pos + reclen > n)
+            break;
+        const char *name = buf + pos + 19;
+        pos += reclen;
+        if (name[0] == '.' && (name[1] == 0 || (name[1] == '.' && name[2] == 0)))
+            continue;
+        char upper[28];
+        int k = 0;
+        while (name[k] && k < 27)
+        {
+            char ch = name[k];
+            if (ch >= 'a' && ch <= 'z')
+                ch = char(ch - 'a' + 'A');
+            upper[k++] = ch;
+        }
+        upper[k] = 0;
+        text(p, x, y + shown * 15, upper, 1, color(69, 224, 183));
+        ++shown;
+    }
+    if (!shown)
+        text(p, x, y, "EMPTY EXT2 VOLUME", 1, color(139, 162, 183));
+}
 static void draw(volatile u32 *p, const Dashboard &d)
 {
     if (d.page == Home)
@@ -295,8 +332,9 @@ static void draw(volatile u32 *p, const Dashboard &d)
     }
     else
     {
-        text(p, 52, 169, "OFFLINE RESEARCH PROFILE", 1, color(214, 225, 235));
-        text(p, 52, 197, "ACCOUNT AND ONLINE SERVICES ARE NOT CONNECTED", 1, color(139, 162, 183));
+        text(p, 52, 160, "OFFLINE RESEARCH PROFILE", 1, color(214, 225, 235));
+        text(p, 52, 182, "/DATA EXT2 ENTRIES", 1, color(139, 162, 183));
+        drawDataEntries(p, 52, 200);
     }
 }
 static void move(Dashboard &d, unsigned key)
