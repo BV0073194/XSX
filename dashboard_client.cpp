@@ -129,6 +129,7 @@ struct Dashboard
     Page page = Home;
     int focus = 0;
     int game = 0;
+    int entry = 0;
     unsigned frames = 0, opens = 0, backs = 0;
 };
 static const char *const homeTitles[] = {"GAMES", "MEDIA", "SETTINGS", "PROFILE"};
@@ -191,7 +192,7 @@ static void drawPanel(volatile u32 *p, const char *section, const char *title, c
     text(p, 51, 123, subtitle, 1, color(156, 177, 197));
     footer(p);
 }
-static void drawDataEntries(volatile u32 *p, int x, int y)
+static void drawDataEntries(volatile u32 *p, int x, int y, int selected)
 {
     long fd = sys(2, (long)".", 0x10000, 0, 0, 0, 0);
     if (fd < 0)
@@ -202,8 +203,9 @@ static void drawDataEntries(volatile u32 *p, int x, int y)
     char buf[1024];
     long n = sys(217, fd, (long)buf, sizeof(buf), 0, 0, 0);
     sys(3, fd, 0, 0, 0, 0, 0);
+    char names[4][64];
+    u8 types[4];
     int shown = 0;
-    char firstFile[64] = {};
     for (long pos = 0; pos + 19 <= n && shown < 4;)
     {
         unsigned short reclen = (u8)buf[pos + 16] | (unsigned short)((u8)buf[pos + 17] << 8);
@@ -214,34 +216,39 @@ static void drawDataEntries(volatile u32 *p, int x, int y)
         pos += reclen;
         if (name[0] == '.' && (name[1] == 0 || (name[1] == '.' && name[2] == 0)))
             continue;
+        int c = 0;
+        while (name[c] && c < 63)
+        {
+            names[shown][c] = name[c];
+            ++c;
+        }
+        names[shown][c] = 0;
+        types[shown] = dtype;
+        ++shown;
+    }
+    int active = shown ? (selected % shown) : 0;
+    for (int i = 0; i < shown; ++i)
+    {
         char upper[28];
         int k = 0;
-        while (name[k] && k < 27)
+        while (names[i][k] && k < 27)
         {
-            char ch = name[k];
+            char ch = names[i][k];
             if (ch >= 'a' && ch <= 'z')
                 ch = char(ch - 'a' + 'A');
             upper[k++] = ch;
         }
         upper[k] = 0;
-        if (!firstFile[0] && (dtype == 8 || dtype == 0))
-        {
-            int c = 0;
-            while (name[c] && c < 63)
-            {
-                firstFile[c] = name[c];
-                ++c;
-            }
-            firstFile[c] = 0;
-        }
-        text(p, x, y + shown * 15, upper, 1, color(69, 224, 183));
-        ++shown;
+        bool isSel = (i == active);
+        if (isSel)
+            rect(p, x - 6, y + i * 15 - 2, 260, 12, color(36, 57, 73));
+        text(p, x, y + i * 15, upper, 1, isSel ? color(242, 247, 252) : color(69, 224, 183));
     }
     if (!shown)
         text(p, x, y, "EMPTY EXT2 VOLUME", 1, color(139, 162, 183));
-    else if (firstFile[0])
+    else if (types[active] == 8 || types[active] == 0)
     {
-        long ffd = sys(2, (long)firstFile, 0, 0, 0, 0, 0);
+        long ffd = sys(2, (long)names[active], 0, 0, 0, 0, 0);
         if (ffd >= 0)
         {
             char raw[48];
@@ -409,7 +416,7 @@ static void draw(volatile u32 *p, const Dashboard &d)
     {
         text(p, 52, 160, "OFFLINE RESEARCH PROFILE", 1, color(214, 225, 235));
         text(p, 52, 182, "/DATA EXT2 ENTRIES", 1, color(139, 162, 183));
-        drawDataEntries(p, 52, 200);
+        drawDataEntries(p, 52, 200, d.entry);
     }
 }
 static void move(Dashboard &d, unsigned key)
@@ -425,6 +432,11 @@ static void move(Dashboard &d, unsigned key)
     {
         if (key == 37 && d.game > 0) --d.game;
         if (key == 39 && d.game < 2) ++d.game;
+    }
+    else if (d.page == Profile)
+    {
+        if (key == 38 && d.entry > 0) --d.entry;
+        if (key == 40 && d.entry < 3) ++d.entry;
     }
     if (key == 8 || key == 'B')
     {
