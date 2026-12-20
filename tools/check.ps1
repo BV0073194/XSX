@@ -278,5 +278,5 @@ for idx, raw in enumerate(pathlib.Path("scratch/m28/synthetic.jsonl").read_text(
 assert seen > 0, "empty synthetic.jsonl"
 print(f"PASS M28 schema ({seen} events)")
 '@
-python -c $validate
+$validate | python -
 if ($LASTEXITCODE -ne 0) { throw "M28 FAIL: schema validation failed" }
