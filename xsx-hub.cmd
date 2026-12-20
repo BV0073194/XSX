@@ -13,11 +13,17 @@ echo   3. Windows Server 2025 (M16 WHPX)
 echo   4. Standalone Internal SSD (M15)
 echo   5. Check Home / M28 Session (JSON)
 echo   6. Run Full Release CTest Suite (43)
+echo   7. SSH into Ubuntu VM (port 2222)
 echo   Q. Quit
 echo ========================================
-choice /c 123456Q /n /m "Select target: "
+choice /c 1234567Q /n /m "Select target: "
 
-if errorlevel 7 exit /b 0
+if errorlevel 8 exit /b 0
+if errorlevel 7 (
+  ssh -p 2222 b00@127.0.0.1
+  pause
+  goto menu
+)
 if errorlevel 6 (
   ctest --test-dir "%ROOT%build" -C Release -j 8 --output-on-failure
   pause
