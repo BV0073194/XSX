@@ -1,0 +1,1 @@
+- **A16**: `SPEC.md` is absent; `m28/schema.md` freezes the M27 seven-field JSONL envelope (`seq`, `time`, `kind`, `subject`, `status`, `reason`, `evidence`) for M28 and separates real `out/m28/<UTC>/events.jsonl` logs from `scratch/m28/synthetic.jsonl`.

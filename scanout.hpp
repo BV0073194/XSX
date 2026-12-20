@@ -23,7 +23,7 @@ template <unsigned widthPixels, unsigned heightPixels> struct BasicScanout
     {
         visible = show;
         RECT rect{0, 0, 960, 540};
-        DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
+        DWORD style = WS_OVERLAPPEDWINDOW;
         AdjustWindowRect(&rect, style, FALSE);
         window = CreateWindowExW(0, L"STATIC",
                                  L"XSX-VM   /   Linux   /   Arrow keys move   /   Space changes color   /   Esc exits",
@@ -48,6 +48,7 @@ template <unsigned widthPixels, unsigned heightPixels> struct BasicScanout
         desc.Width = width;
         desc.Height = height;
         desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        desc.Scaling = DXGI_SCALING_STRETCH;
         desc.SampleDesc.Count = 1;
         desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
         desc.BufferCount = 2;
@@ -67,8 +68,13 @@ template <unsigned widthPixels, unsigned heightPixels> struct BasicScanout
             ShowWindow(window, SW_SHOW);
         start = GetTickCount64();
     }
-    // Only the original single-VP profile uses the CPU framebuffer copy.
+    // CPU framebuffer copy for the Linux and signed research guests.
     unsigned present(Machine64 &vm, unsigned addr)
+    {
+        return present(vm, addr, [](const MSG &) {});
+    }
+    template <class KeyEvent>
+    unsigned present(Machine64 &vm, unsigned addr, KeyEvent onKey)
     {
         verify(addr >= 4096 && addr % 4096 == 0 && addr <= 0x7fffffff - bytes);
         vector<BYTE> pixels(bytes);
@@ -78,6 +84,8 @@ template <unsigned widthPixels, unsigned heightPixels> struct BasicScanout
             WHV_GUEST_PHYSICAL_ADDRESS gpa{};
             check(WHvTranslateGva(vm.h, 0, addr + i, WHvTranslateGvaFlagValidateRead, &result, &gpa));
             verify(result.ResultCode == WHvTranslateGvaResultSuccess && gpa % 4096 == 0 && gpa <= (512u << 20) - 4096);
+            if (vm.ram_size)
+                verify(gpa + 4096 <= vm.ram_size);
             memcpy(pixels.data() + i, vm.ram + gpa, min(4096u, bytes - i));
         }
         unsigned hash = 0;
@@ -130,6 +138,8 @@ template <unsigned widthPixels, unsigned heightPixels> struct BasicScanout
         {
             if (msg.message == WM_CLOSE)
                 return 255;
+            if (msg.message == WM_KEYDOWN || msg.message == WM_KEYUP)
+                onKey(msg);
             if (msg.message == WM_KEYDOWN)
             {
                 if (msg.wParam == VK_ESCAPE)

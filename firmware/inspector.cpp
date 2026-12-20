@@ -2,12 +2,13 @@
 #define NOMINMAX
 #include <algorithm>
 #include <atomic>
+// bcrypt.h depends on Windows SDK types.
+#include <windows.h>
 #include <bcrypt.h>
 #include <cstdio>
 #include <string>
 #include <thread>
 #include <vector>
-#include <windows.h>
 extern "C" unsigned xsx_xvd_tree(const BYTE *, size_t,
                                  int (*)(const BYTE *, BYTE *), unsigned *);
 struct Item {

@@ -7,6 +7,8 @@ struct Machine64
     unsigned created{};
     BYTE *ram{};
     size_t ram_size{};
+    // Opt in before init(). A zero count leaves the partition defaults alone.
+    WHV_SYNTHETIC_PROCESSOR_FEATURES_BANKS syntheticFeatures{};
     ~Machine64()
     {
         while (created)
@@ -28,6 +30,9 @@ struct Machine64
     {
         check(WHvCreatePartition(&h));
         check(WHvSetPartitionProperty(h, WHvPartitionPropertyCodeProcessorCount, &count, sizeof count));
+        if (syntheticFeatures.BanksCount)
+            check(WHvSetPartitionProperty(h, WHvPartitionPropertyCodeSyntheticProcessorFeaturesBanks,
+                                          &syntheticFeatures, sizeof syntheticFeatures));
         if (apic || count == 8)
         {
             WHV_X64_LOCAL_APIC_EMULATION_MODE local = WHvX64LocalApicEmulationModeXApic;

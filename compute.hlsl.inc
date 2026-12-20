@@ -67,6 +67,7 @@ float3 trace(float3 ro,float3 rd) {
 void main(uint3 pos:SV_DispatchThreadID){
  uint offset=4*(pos.x+640*pos.y);
  if(opcode==0){dst.Store(offset,src.Load(offset)*factor+bias);return;}
+ if(opcode==4){dst.Store(offset,src.Load(offset));return;}
  // Row-major 128 x 128 unsigned matrix multiplication with modular arithmetic.
  if(opcode==3){
  uint acc=0;

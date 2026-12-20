@@ -15,7 +15,7 @@ Open [linux-graphics.cmd](linux-graphics.cmd) from the project directory or run 
 
     .\build\Release\xsx.exe linux7
 
-One WHP partition boots eight Linux processors, 1 GiB RAM, the persistent ext2 volume, a serial BusyBox shell and a DX12 window. The shell remains usable while the guest graphics process runs. Use the graphics window for these controls.
+One WHP partition boots eight Linux processors, 1 GiB RAM, the persistent ext2 volume, a serial BusyBox shell and a DX12 window. The host queries Windows CPU-set topology for each run, places each vCPU thread on a distinct physical core where possible, prefers higher-performance efficiency classes, and uses SMT siblings only if there are fewer than eight available physical cores. Windows retains control of scheduling; these are per-thread CPU-set preferences, not exclusive core reservations. This is still the project's WHP research guest. Existing QEMU/OVMF tests boot only the signed research kernels; neither path loads retail Xbox SystemOS.
 
 | Input | Action |
 |---|---|
@@ -39,6 +39,18 @@ The installed kernel has CONFIG_DRM_VGEM=y and CONFIG_DRM_VIRTIO_GPU disabled. I
 * [xsx_gpu.h](xsx_gpu.h) exposes synchronous operations for a 230,400-element integer affine transform, a fixed 128 by 128 unsigned matrix multiplication, sphere rendering and shutdown. The caller supplies a page-aligned, writable 921,600-byte guest buffer. The interface uses CPUID leaf 0x58535835 with RCX 0x7100 through 0x7103, RBX holding the guest virtual address and RDX holding scalar arguments. It is intended for a single trusted client under this runner.
 * [accelerated.hpp](accelerated.hpp) translates each page from the submitting VP, checks permissions and physical bounds, then copies through staging buffers. A single host thread owns the command queue and window across Linux CPU migrations. Only the compiled-in [compute kernels](compute.hlsl.inc) execute. Linux supplies data, never shader bytecode, DX12 command streams or host addresses. GPU fences precede readback. The full frame is copied back to Linux on every submission. This prioritizes correctness over latency.
 * The window forwards a compact key and pointer state to xsx-gpu. Input is local to this client. The serial terminal handles shell input. Linux-wide evdev devices, arbitrary mouse capture and global key hooks are outside this profile.
+
+## Console-style test dashboard
+
+Run `.\build\Release\xsx.exe dashboard` to boot the separate eight-vCPU Linux research guest directly into an original console-style dashboard. It is a local UI exercise, not Xbox SystemOS or a copy of the Xbox Home interface. No Xbox media, keys, account, or online services are used.
+
+The M28 main app also provides a **Boot dashboard** button to start it in a separate window (the Release executable must already be built). The display window can be resized or maximized; the guest framebuffer scales to fill its client area.
+
+Use **Open OSU ZIP…** in the M28 viewer to select an offline update archive, then choose **Platform… → Check boot media** to compare its package metadata and hashes with the selected research session. This is read-only inspection: the app does not extract or execute Xbox SystemOS, and an OSU ZIP is not a Windows-style PC recovery drive.
+
+Use the arrow keys to move between Games, Media, Settings, and Profile; Enter opens a tile; Backspace or B returns; Escape closes the guest. The Games tile contains original placeholder graphics demos. The settings and status panels describe the virtual research guest, not Xbox hardware.
+
+`.\build\Release\xsx.exe dashboard-test` runs a hidden eight-frame interaction regression. CTest includes the same path as `dashboard`. Frame pixels are rendered in the guest and copied through the existing bounded D3D12 research interface. This does not add GPU passthrough or change the Xbox trust, package, or boot paths.
 
 ### VirtIO networking
 

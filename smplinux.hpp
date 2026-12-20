@@ -7,6 +7,7 @@
 #include "net.hpp"
 #include "accelerated.hpp"
 #include "cmos.hpp"
+#include "host_cpu_topology.hpp"
 struct LinuxSmp : LinuxVM
 {
     mutex lock;
@@ -18,7 +19,7 @@ struct LinuxSmp : LinuxVM
     // Only the test profile sends commands. The interactive profile reads stdin.
     bool second = false, issued = false;
     unsigned escape = 0;
-    bool tx = false, interactive = false, ready = false, proof = false;
+    bool tx = false, interactive = false, ready = false, proof = false, dashboardProof = false;
     deque<BYTE> rx;
     string line;
     void send(BYTE ch)
@@ -50,7 +51,7 @@ struct LinuxSmp : LinuxVM
             cout.put(char(val));
         if (val == 10)
         {
-            if (line == "SHELL_READY" && !ready)
+            if ((line == "SHELL_READY" || (dashboard && line == "DASHBOARD_READY")) && !ready)
             {
                 ready = true;
             }
@@ -60,6 +61,8 @@ struct LinuxSmp : LinuxVM
                 for (char c : string("exit\r"))
                     send(c);
             }
+            if (dashboardTest && line == "Dashboard navigation, framebuffer and return path passed")
+                dashboardProof = true;
             line.clear();
         }
         else if (val >= 32 && val < 127 && line.size() < 1024)
@@ -82,7 +85,7 @@ struct LinuxSmp : LinuxVM
     VirtioBlock disk;
     VirtioNet net;
     GpuBridge gpu;
-    bool graphics = false;
+    bool graphics = false, dashboard = false, dashboardTest = false;
     UINT32 cfg = 0;
     atomic<UINT32> pending = 0;
     unsigned count = 0;
@@ -113,7 +116,7 @@ struct LinuxSmp : LinuxVM
         check(WHvRunVirtualProcessor(vm.h, id, &x, sizeof x));
         if (x.ExitReason == WHvRunVpExitReasonCanceled)
             return;
-        if (x.ExitReason == WHvRunVpExitReasonX64Cpuid && x.CpuidAccess.Rcx >= 0x7100 && x.CpuidAccess.Rcx <= 0x7103)
+        if (x.ExitReason == WHvRunVpExitReasonX64Cpuid && x.CpuidAccess.Rcx >= 0x7100 && x.CpuidAccess.Rcx <= 0x7104)
         {
             gpu.submit(vm, id, x);
             return;
@@ -341,12 +344,26 @@ struct LinuxSmp : LinuxVM
             verify(strlen(cmd) < 1000);
             strcat_s(cmd, 1024, disk.fresh ? " xsx_graphics" : " -- xsx_graphics");
         }
+        if (dashboard)
+        {
+            auto cmd = reinterpret_cast<char *>(vm.ram + 0x20000);
+            verify(strlen(cmd) < 1000);
+            strcat_s(cmd, 1024, disk.fresh ? " xsx_dashboard" : " -- xsx_dashboard");
+            if (dashboardTest)
+                strcat_s(cmd, 1024, " xsx_dashboard_test");
+        }
         HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
         DWORD inputMode{};
         bool console = GetConsoleMode(input, &inputMode) != FALSE, eof = false;
         atomic<int> active = 0;
         vector<jthread> threads;
         threads.reserve(8);
+        auto hostCpuSets = selectHostCpuSets(8);
+        cout << "Host CPU placement";
+        for (unsigned id = 0; id < hostCpuSets.size(); id++)
+            cout << " VP" << id << "=G" << hostCpuSets[id].group << ":L" << unsigned(hostCpuSets[id].logicalProcessor)
+                 << "/C" << unsigned(hostCpuSets[id].efficiencyClass);
+        cout << " (one thread per physical core before SMT)" << endl;
         try
         {
             for (unsigned id = 0; id < 8; id++)
@@ -354,6 +371,7 @@ struct LinuxSmp : LinuxVM
                     ++active;
                     try
                     {
+                        assignHostCpuSet(hostCpuSets[id].id);
                         while (!stop)
                             step(id);
                     }
@@ -429,10 +447,17 @@ struct LinuxSmp : LinuxVM
             verify(gpu.completed >= 3);
         verify(FlushFileBuffers(disk.file));
         cout << "Disk reads " << disk.reads << " writes " << disk.writes << " flushes " << disk.flushes << endl;
-        verify(success && !failed && ready && disk.reads > 0 && (interactive || (proof && disk.writes > 0)));
+        const bool passed =
+            success && !failed && ready && disk.reads > 0 &&
+            (interactive || dashboardProof || (proof && disk.writes > 0));
+        if (!passed)
+            cout << "Linux completion state success " << success << " failed " << failed << " ready " << ready
+                 << " proof " << proof << " reads " << disk.reads << endl;
+        verify(passed);
     }
 };
-inline int smpBoot(bool interactive, bool graphics = false, bool preview = false)
+inline int smpBoot(bool interactive, bool graphics = false, bool preview = false, bool dashboard = false,
+                   bool dashboardTest = false)
 {
     BOOL present{};
     check(WHvGetCapability(WHvCapabilityCodeHypervisorPresent, &present, sizeof present, nullptr));
@@ -446,6 +471,10 @@ inline int smpBoot(bool interactive, bool graphics = false, bool preview = false
     {
         LinuxSmp guest;
         guest.graphics = graphics;
+        guest.dashboard = dashboard;
+        guest.dashboardTest = dashboardTest;
+        guest.gpu.dashboard = dashboard;
+        guest.gpu.dashboardTest = dashboardTest;
         guest.gpu.visible = interactive || preview;
         guest.gpu.preview = preview;
         guest.marker = "xsx-" + to_string(nonce);

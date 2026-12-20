@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import time
+from boot_display import check_display
 
 build = Path(__file__).resolve().parents[2] / "build"
 lab = build / "m15"
@@ -57,6 +58,8 @@ def run(folder, installing):
                 if check not in trace:
                     raise RuntimeError(f"Missing {check}. See {log}")
             send(f"screendump {phase}.png -f png")
+            if args.test:
+                check_display(vm, folder, phase, folder / f"{phase}.png")
             if installing:
                 if vm.wait(timeout=15)!=1:
                     raise RuntimeError(f"Installer exit {vm.returncode}: {log.read_text(errors='replace')[-180:]}")

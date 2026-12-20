@@ -14,7 +14,8 @@ enum xsx_operation
     XSX_AFFINE,
     XSX_SCENE,
     XSX_CLOSE,
-    XSX_MATMUL
+    XSX_MATMUL,
+    XSX_FRAME
 };
 static inline unsigned xsx_submit(volatile unsigned *bo, enum xsx_operation opcode, unsigned long scalars)
 {

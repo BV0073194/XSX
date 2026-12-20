@@ -306,6 +306,9 @@ struct Runtime
             bool audited = false;
             for (unsigned round = 1; round < UINT_MAX; round++)
             {
+                // The worker publishes done after its final inventory updates.
+                // If it finishes mid-round, report completion on the next round.
+                const bool recoveryDone = recovery.done.load();
                 live->discovered = recovery.found.load();
                 live->verified = recovery.verified.load();
                 if (gib)
@@ -341,7 +344,7 @@ struct Runtime
                     m19::sample(p, round, (round - 1) % 8, gib != 0);
                     if (gib)
                         hardware.report(round);
-                    if (!audited && recovery.done.load())
+                    if (!audited && recoveryDone)
                     {
                         if (gib)
                         {
@@ -362,7 +365,7 @@ struct Runtime
                 if (test)
                 {
                     require(GetTickCount64() - start < 120000);
-                    if (round >= 8 && (!live->sectors || (recovery.done && (!extended || audited))))
+                    if (round >= 8 && (!live->sectors || (recoveryDone && (!extended || audited))))
                         break;
                 }
                 else
@@ -373,7 +376,7 @@ struct Runtime
                         (!PeekNamedPipe(input, nullptr, 0, nullptr, &available, nullptr) || available))
                         break;
                     printf("FRAME %u %u %u %u %u %u\n", round, live->discovered, live->verified,
-                           recovery.unsupported.load(), recovery.failed.load(), unsigned(recovery.done.load()));
+                           recovery.unsupported.load(), recovery.failed.load(), unsigned(recoveryDone));
                     auto pixels = extended ? m19::w * m19::h : width * height;
                     require(fwrite(p.vm.ram + (extended ? m19::framebuffer : screen), 3, pixels, stdout) == pixels);
                     require(fflush(stdout) == 0);

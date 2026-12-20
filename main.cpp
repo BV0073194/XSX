@@ -277,6 +277,8 @@ try
         return netBounds();
     if (mode == "virtqueue")
         return testVirtqueue();
+    if (mode == "dashboard" || mode == "dashboard-test")
+        return smpBoot(mode == "dashboard", true, false, true, mode == "dashboard-test");
     if (mode == "linux7" || mode == "linux7-test" || mode == "linux7-preview")
         return smpBoot(mode == "linux7", true, mode == "linux7-preview");
     if (mode == "linux8" || mode == "shell")
@@ -321,7 +323,11 @@ try
     if (mode == "m17-test" && argc==2) return m17::Manager{}.run(nullptr);
     if (mode == "m17" && argc<=3) return m17::Manager{}.run(argc==3?argv[2]:L"build/recovery.ntfs");
     if (mode == "xbox-boot-test" && argc == 2)
-        return boot_probe::run();
+        return boot_probe::run(boot_probe::PlatformMode::Test);
+    if (mode == "platform-services" && argc == 2)
+        return boot_probe::run(boot_probe::PlatformMode::Services);
+    if (mode == "platform-input" && argc == 2)
+        return boot_probe::run(boot_probe::PlatformMode::Interactive);
     if (mode == "xbox-boot" && (argc<=3 || (argc==5 && wstring_view(argv[3])==L"--public-key")))
     {
         if (int rc = boot_probe::run())

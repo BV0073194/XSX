@@ -74,9 +74,8 @@ inline bool decode(const Xts128 &cipher, const Page &ciphertext, Block unit, Pag
     return false;
 }
 
-inline int execute(Page &plain)
+inline UINT64 startGuest(Machine64 &vm, Page &plain)
 {
-    Machine64 vm;
     vm.init(8);
     require(vm.ram_size >= 0x7000);
     // No VP is running. Remove the old RX mapping before populating the page.
@@ -87,6 +86,7 @@ inline int execute(Page &plain)
     require(VirtualProtect(vm.ram + 0x5000, 4096, PAGE_READONLY, &old) != 0);
     check(WHvMapGpaRange(vm.h, vm.ram + 0x5000, 0x5000, 4096, WHvMapGpaRangeFlagRead | WHvMapGpaRangeFlagExecute));
     auto words = reinterpret_cast<UINT32 *>(vm.ram + 0x6000);
+    UINT64 resume{};
     for (unsigned i = 0; i < 8; ++i)
     {
         UINT32 challenge = 0;
@@ -98,8 +98,19 @@ inline int execute(Page &plain)
         require(x.ExitReason == WHvRunVpExitReasonX64IoPortAccess && x.IoPortAccess.AccessInfo.IsWrite &&
                 x.IoPortAccess.AccessInfo.AccessSize == 4 && x.IoPortAccess.PortNumber == 0xe9 && UINT32(x.IoPortAccess.Rax) == (challenge ^ i) &&
                 words[2 * i + 1] == (challenge ^ i));
+        if (!i)
+            resume = x.VpContext.Rip + x.VpContext.InstructionLength;
+        else
+            require(resume == x.VpContext.Rip + x.VpContext.InstructionLength);
     }
     cout << "Eight WHP vCPUs executed the pinned lab page. No Xbox OS code was used." << endl;
+    return resume;
+}
+
+inline int execute(Page &plain)
+{
+    Machine64 vm;
+    startGuest(vm, plain);
     return 0;
 }
 

@@ -4,6 +4,7 @@
 // Linux vgem user allocation, snapshotted a page at a time at a ring-3 exit.
 struct AcceleratedDisplay : BasicScanout<640, 360>
 {
+    bool dashboard = false, dashboardTest = false;
     ComPtr<ID3D12RootSignature> root;
     ComPtr<ID3D12PipelineState> pipeline;
     ComPtr<ID3D12Resource> output;
@@ -58,16 +59,37 @@ struct AcceleratedDisplay : BasicScanout<640, 360>
         int w = max(1L, area.right), h = max(1L, area.bottom);
         if (!visible)
         {
-            if (frames == 2)
-                verify(PostMessageW(window, WM_MOUSEMOVE, 0, MAKELPARAM(w / 4, h / 2)));
-            if (frames == 4)
-                verify(PostMessageW(window, WM_LBUTTONDOWN, 0, MAKELPARAM(w / 4, h / 2)));
-            if (frames == 6)
-                verify(PostMessageW(window, WM_KEYDOWN, VK_RIGHT, 0));
-            if (frames == 8)
-                verify(PostMessageW(window, WM_MOUSEWHEEL, MAKEWPARAM(0, 120), 0));
-            if (frames == 10)
-                verify(PostMessageW(window, WM_KEYDOWN, VK_SPACE, 0));
+            if (dashboardTest)
+            {
+                if (frames == 2)
+                {
+                    verify(SetWindowPos(window, nullptr, 0, 0, 1280, 720,
+                                        SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE));
+                    verify(GetClientRect(window, &area) && area.right - area.left > 640 &&
+                           area.bottom - area.top > 360);
+                }
+                if (frames == 2)
+                    verify(PostMessageW(window, WM_KEYDOWN, VK_RIGHT, 0));
+                if (frames == 4)
+                    verify(PostMessageW(window, WM_KEYDOWN, VK_RETURN, 0));
+                if (frames == 6)
+                    verify(PostMessageW(window, WM_KEYDOWN, VK_BACK, 0));
+                if (frames == 8)
+                    verify(PostMessageW(window, WM_KEYDOWN, VK_ESCAPE, 0));
+            }
+            else
+            {
+                if (frames == 2)
+                    verify(PostMessageW(window, WM_MOUSEMOVE, 0, MAKELPARAM(w / 4, h / 2)));
+                if (frames == 4)
+                    verify(PostMessageW(window, WM_LBUTTONDOWN, 0, MAKELPARAM(w / 4, h / 2)));
+                if (frames == 6)
+                    verify(PostMessageW(window, WM_KEYDOWN, VK_RIGHT, 0));
+                if (frames == 8)
+                    verify(PostMessageW(window, WM_MOUSEWHEEL, MAKEWPARAM(0, 120), 0));
+                if (frames == 10)
+                    verify(PostMessageW(window, WM_KEYDOWN, VK_SPACE, 0));
+            }
         }
         unsigned evt = 0;
         MSG msg{};
@@ -76,7 +98,8 @@ struct AcceleratedDisplay : BasicScanout<640, 360>
             if (msg.message == WM_CLOSE || (msg.message == WM_KEYDOWN && msg.wParam == VK_ESCAPE))
                 return 0x80000000u;
             if (msg.message == WM_KEYDOWN &&
-                (msg.wParam == VK_SPACE || (msg.wParam >= VK_LEFT && msg.wParam <= VK_DOWN)))
+                (msg.wParam == VK_SPACE || (msg.wParam >= VK_LEFT && msg.wParam <= VK_DOWN) ||
+                 msg.wParam == VK_RETURN || msg.wParam == VK_BACK || msg.wParam == 'B'))
             {
                 evt = (evt & ~255u) | unsigned(msg.wParam);
                 ++keys;
@@ -128,8 +151,10 @@ struct AcceleratedDisplay : BasicScanout<640, 360>
         };
         transition(output.Get(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_COPY_SOURCE);
         ComPtr<ID3D12Resource> back;
-        if (op == 1)
+        if (op == 1 || op == 4)
         {
+            if (op == 4 && dashboard)
+                SetWindowTextW(window, L"XSX-VM   /   Test Dashboard   /   Arrows move   /   Enter selects   /   Backspace returns   /   Esc exits");
             if (!frames && visible)
                 ShowWindow(window, SW_SHOW);
             check(swap->GetBuffer(swap->GetCurrentBackBufferIndex(), IID_PPV_ARGS(&back)));
@@ -158,7 +183,7 @@ struct AcceleratedDisplay : BasicScanout<640, 360>
         check(readback->Map(0, nullptr, &ptr));
         memcpy(data.data(), ptr, bytes);
         readback->Unmap(0, nullptr);
-        if (op == 1)
+        if (op == 1 || op == 4)
         {
             check(swap->Present(1, 0));
             unsigned hash = 0;
@@ -182,6 +207,7 @@ struct GpuBridge
     mutex access, queueLock;
     condition_variable_any wake;
     bool pending = false, visible = false, preview = false;
+    bool dashboard = false, dashboardTest = false;
     unsigned op{}, response{}, completed{};
     UINT64 args{};
     exception_ptr error;
@@ -209,7 +235,9 @@ struct GpuBridge
                     {
                         cout << "DX12 SMP frames " << gpu->frames << " changes " << gpu->changes << " key events "
                              << gpu->keys << endl;
-                        if (!visible)
+                        if (!visible && dashboardTest)
+                            verify(gpu->frames == 8 && gpu->changes >= 3 && gpu->keys == 3);
+                        else if (!visible)
                             verify(gpu->frames == 60 && gpu->changes == 59 && gpu->keys == 2);
                     }
                     gpu.reset();
@@ -220,6 +248,8 @@ struct GpuBridge
                     if (!gpu)
                     {
                         gpu = make_unique<AcceleratedDisplay>();
+                        gpu->dashboard = dashboard;
+                        gpu->dashboardTest = dashboardTest;
                         gpu->setup(false);
                         gpu->visible = visible;
                         gpu->preview = preview;
@@ -245,7 +275,8 @@ struct GpuBridge
         auto c = x.CpuidAccess;
         verify(c.Rax == LinuxVM::leaf && (x.VpContext.Cs.Selector & 3) == 3 && x.VpContext.InstructionLength == 2);
         unsigned cmd = unsigned(c.Rcx - 0x7100);
-        verify(cmd <= 3 && completed < 100000);
+        verify(cmd <= 4 && completed < 100000);
+        verify(cmd != 4 || dashboard);
         vector<UINT64> addresses;
         if (cmd != 2)
         {

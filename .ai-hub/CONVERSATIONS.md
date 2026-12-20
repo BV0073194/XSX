@@ -107,3 +107,106 @@ Restored AGENTS.md, excluded scratch, retained one raw Ed25519 comparison fixtur
 
 ## M27 v6 handoff
 Baseline 1a0e525. Native WHP diagnostics and research media preflight are uncommitted M27 changes. The first parallel test run hit a shared SSD lock. tools/check.ps1 now isolates m21_chain and all 42 tests passed on rerun. A fresh run emitted three research entry.taken events, 46 integrity records and SignatureUnchecked warnings. No ODK provided. No CIK, XTS, or Xbox entry. See ASSUMPTIONS.md and out/m27 folders. Close the live dashboard before rerunning the test suite to release the research SSD.
+
+## M28 headless inventory
+M28 --once reuses m27.monitor.run and publishes validated native JSONL. validate(path) retains file counting and now accepts individual records with an optional synthetic flag. Unchanged tools/check.ps1 exited 0 including all 42 CTests and 46/46 media trees. Evidence in out/m28/20261219T015022535525Z. No ODK supplied.
+
+## M28 regression tests
+Run python -B -m unittest -v m28.test_monitor separately from tools/check.ps1. All 9 passed, including isolated --once tests with a mocked native runner. The unchanged full script passed all 42 CTests and real WHP inventory in out/m28/20261219T015244132246Z.
+
+## M28 automated regression suite
+tools/check.ps1 now runs python -B -m unittest -v m28.test_monitor via Invoke-Checked before building, including in Quick mode. All 9 Python tests and 42 CTests passed, full script exit 0. A separate simulated Python exit 1 stopped the script before the build.
+
+## M28 viewer regression coverage
+Three withdrawn Tk tests cover subject/status filtering, clearing, and Refresh preserving the query while replacing both tabs. All 12 Python tests and 42 CTests passed. First run failed fresh M27 WHP with incomplete handoff or inventory. Unchanged full script passed on retry, out/m28/20261219T015757175954Z.
+
+## M28 public signature diagnostics
+Run wsl.exe -d Ubuntu -- python3 -B -m m28.signature_audit OSU1_ZipDrop/OSU1.zip with optional --public-key PATH (WSL path, public RSA-4096 CNG/PEM/DER). Exit 0 indicates header matches only, 1 failure, 2 unchecked or usage error. GreenXvdPublicKey community fingerprint cannot establish publisher trust. All 46 OSU headers unchecked without key. Separate WSL suite m28.test_signature_audit passed 3 tests. Unchanged tools/check.ps1 passed 12 monitor tests and 42 CTests. No boot policy changes.
+
+## Automated WSL signature regression tests
+tools/check.ps1 now runs m28.test_signature_audit via Ubuntu WSL and Invoke-Checked before building. A simulated exit 7 stopped the script. Full run passed 12 monitor tests, 3 signature tests and 42 CTests with script exit 0.
+
+## M28 signature column integration
+Use Public key… in the viewer or run python -B m28/monitor.py --public-key PATH [--archive ZIP]. The Ubuntu WSL verifier hashes complete OSU1 members in the background. Only same-name, same-digest XVDs receive comparison results. Refresh repeats the comparison and Clear key restores recorded values. No changes to native JSONL, --once, publisher trust, boot authorization or synthetic controls.
+Full tools/check.ps1 exited 0 with 14 monitor, 5 signature and 42 CTest passes. In a separate test all 46 real files matched the inventory digests and rejected an unrelated ephemeral key. A signed test archive produced 43 Match, one Mismatch, one MissingSignature and one SourceMismatch. No authenticated Xbox publisher key supplied.
+
+## Automatic signed-archive viewer test
+tools/check.ps1 now invokes m28.test_signature_viewer before the build in both modes. The new test uses a temporary 46-member archive, ephemeral WSL signer, actual WSL verifier and hidden Windows Tk viewer. It checks 43 matches, one mismatch, one missing signature, one source mismatch, invalid-key refresh, synthetic isolation and unchanged logs. A simulated exit 7 at the new step stopped the script. Full run passed 14 monitor, 5 signature, 1 viewer and 42 CTests, script exit 0. Native evidence out/m28/20261219T055843488871Z still reports PlatformUnavailable. This is no evidence of Xbox Home execution.
+
+## WHP research platform input and M28 evidence
+M27 reports platform services absent by design after the research handoff. Xbox recovery still stops at publisher trust, with no authorized package access or console boot interface. See m28/platform.md. Run build/Release/xsx.exe platform-input to exercise keyboard and XInput with the independent signed probe. The existing signed_probe CTest now checks guest input, simulated controller hotplug, stale and invalid requests and D3D12 readback. Physical gamepad not tested. M28 --once now records platform.json and research.ppm alongside unchanged native events. The Platform button verifies the frame against the report and session records. Full tools/check.ps1 exited 0 with 42 CTests and 26 Python tests passing. out/m28/20261219T060818306971Z recorded 51 research frames, 50 changes and 46 integrity checks. No m17 through m27 source changes in this task and no Xbox OS or Home entry.
+
+## Console boot research, UEFI handoff and Desktop launcher
+Reviewed both supplied Xbox XML maps as reference material and checked their bootchain claims against the public sources in m28/platform.md. Xbox One community diagrams and the GDK Game OS APIs do not specify a retail Series X SystemOS handoff for this host. The M11/M12/M15 research kernel now checks the UEFI memory map and retries ExitBootServices only for a stale key. Fixed the Windows SDK include order in firmware/inspector.cpp for the optional tools. Clean Release build and auxiliary targets including both WinPE menus passed. The repository-local WSL QEMU test used the existing OVMF with the rebuilt M11 and M12 images. Both signed boots passed and both tampered kernels were rejected before entry.
+
+The Desktop XSX-VM.lnk calls launch-xsx.ps1. It builds the current local xsx target, captures a new session and opens M28 with that exact log. The actual shortcut opened out/m28/20261219T141748637328Z and exited cleanly. Platform > Check boot media and python -B m28/monitor.py --boot-media compare existing ZIP members to native records. All four host, system and offline updater files matched by size and full SHA-256. The system.xvd header declares 45,060,096 user-data bytes. No boot image contents, publisher trust or Home execution established.
+
+Full tools/check.ps1 exited 0. All 42 CTests, 31 Python tests and 12 UEFI handoff cases passed. See build/check-boot-services.log and out/m28/20261219T141701567301Z/platform.json. No edits under m17 through m27. Existing negative checks remain required and the native result is PlatformUnavailable.
+
+## Standalone SystemOS VBI investigation
+Used the supplied xbox_research_knowledge_map_v3.0.xml and xbox_research_merge.xml and checked the linked community VBI field table. The original external XML directory was unavailable at the final recheck. The research assumptions and source links are in m28/platform.md. M28 Platform > Inspect VBI and python -B m28/monitor.py --vbi FILE inspect a standalone image without loading it. The limited profile assumes little-endian VBI1 and file-relative offsets. The 23 directory slots are separate from the example module counts. The optional --boot-media comparison checks all four recovery packages against their session size and SHA-256 before comparing the standalone length and digest to the unauthenticated system.xvd fields. No native evidence or authorization policy changes.
+
+Clean Release build and 11 optional targets passed. Full tools/check.ps1 exited 0 with all 42 CTests, 39 Python tests including 8 new VBI cases and 12 UEFI handoff cases passing. Logs are build/rebuild-vbi.log, build/check-vbi.log and build/vbi-media-check.log. Fresh evidence out/m28/20261220T021707556999Z recorded 46 verified ciphertext trees, 49 frames and 48 changes. The archive contains no standalone VBI. The system.xvd header declares 45,060,096 user-data bytes and has a nonzero UserDataHash. An inert file of exactly that size failed the comparison with exit 2. No authenticated Series X VBI was available, no decryption or Xbox OS entry occurred, and the native decision remains PlatformUnavailable. The pre-existing m17 through m27 diff was unchanged.
+
+## SystemOS user-data access
+Used the earlier read of both named XML research maps because their external source paths are no longer available. The cited community VBI article and Microsoft title storage and DLC APIs provide no documented host reader for this retail SystemOS package. No authorized provider is configured. M28 Platform > Check SystemOS access and python -B m28/monitor.py --system-vbi now verify the current inventory and four package identities before reporting whether a provider can read the user data. m28/system_vbi.py defines a read-only interface for trusted application code. Only synthetic tests exercise a returned stream. A provider would independently authorize the exact package. No secret input, executable discovery, persistent VBI export or execution grant.
+
+The clean Release build and 11 optional targets passed. Full tools/check.ps1 exited 0 with 42 CTests, 46 Python tests including 7 new provider checks and 12 UEFI cases. CLI exit 10 and the viewer both reported ProviderUnavailable on out/m28/20261220T022411016001Z. All four session files remained identical. No SystemOS VBI access, decryption or Home boot occurred. Existing m17 through m27 diff remained unchanged. See build/rebuild-system-vbi.log, build/check-system-vbi.log, build/system-vbi-access.log and m28/platform.md.
+
+## Authorized provider availability and host integration
+No publicly documented Microsoft retail SystemOS reader was found. Standard GDK/XDK installation locations, environment indicators and console commands were absent on this host. Microsoft provides partner support routes for eligibility questions. A local inquiry draft is in m28/systemos-inquiry.md. Nothing was sent. See m28/platform.md for the links and usage.
+
+Both the M28 interface and its headless entry point now accept a provider from a trusted application through monitor.main(argv, system_provider=adapter). The normal launcher stays unprovisioned. Four additional tests check explicit reads, no retained adapter, invalid media, failure handling and clearing earlier viewer results. Only synthetic streams tested the positive path. The real system.xvd decision on out/m28/20261220T022908618388Z was ProviderUnavailable (CLI exit 10), identical in the GUI. All four session files remained unchanged. No Xbox VBI was read or executed. No m17 through m27 edits and no changes to existing checks.
+
+Clean Release build and 11 auxiliary targets passed. Full tools/check.ps1 exited 0 with all 42 CTests, 50 Python tests and 12 UEFI cases passing. See build/rebuild-provider.log, build/check-provider.log and build/provider-verification.log.
+
+## 2026-12-20 | Microsoft authorization routes and PC-only Home options
+The user confirmed PC only. Microsoft lists ID@Xbox.com for console questions. Ask for a referral for non-game SystemOS research. IPLA@microsoft.com and the licensing inquiry form's Other category are secondary routes. No public approval checklist for running retail SystemOS on Windows was found. Game partner onboarding and limited sandbox services do not establish this permission. Updated m28/platform.md and m28/systemos-inquiry.md, and created the verified unsent build/SystemOS-inquiry.eml. No message or application was sent.
+
+The real system.xvd check returned ProviderUnavailable, execution_authorized false, exit 10. All four files in out/m28/20261220T022908618388Z retained their hashes. Windows reported gaming full-screen support true and active false via the documented API. Xbox mode is a Windows launcher. No SystemOS boot occurred. No settings, VM launcher, program code, checks or m17 through m27 files were changed. Verified draft, local links and whitespace. No rebuild or full suite for this documentation-only update.
+
+## 2026-12-20 | Xbox research inquiries submitted and research boot verification
+With explicit user authorization, separate introductory requests were sent to ID@Xbox.com and IPLA@microsoft.com. Both Microsoft teams confirmed receipt automatically and indicated about three business days for a response. No human decision or permission has arrived. The old draft is reference material. Do not resend it. No attachments were shared.
+
+The SystemOS provider path now compares the names, sizes and SHA-256 values of all 46 recovery packages in one pass before invoking an adapter. Matching data still grants no authority. The real GUI and CLI matched all 46 on out/m28/20261220T024824780837Z, then returned ProviderUnavailable (CLI 10). All four files stayed unchanged. The Tk result poller no longer retains itself and its callbacks between runs.
+
+The M12 and M15 signed research kernels now validate 64 usable pages before leaving firmware, repeating the selection on map changes. The Release build and all 11 auxiliary targets passed. The optional Windows signed_check lacked build/qemu/share/edk2-x86_64-code.fd. The new tools/check-uefi-wsl.py ran all three unchanged boot tests using the existing lab QEMU and OVMF files in an isolated tree. Modified images were rejected and the signed research guest cold-booted with eight processors on a disposable SSD. No SystemOS or Xbox Home boot occurred.
+
+Full tools/check.ps1 exited 0 with 42 distinct CTests, 52 Python tests and 24 UEFI unit cases. No edits to m17 through m27 or existing checks. See m28/platform.md, build/check-home-prep.log, build/check-uefi-wsl.log and build/verify-home-prep.log.
+
+## 2026-12-20 | Automatic WSL firmware checks
+Added two unconditional Invoke-Checked calls to tools/check.ps1. Release signed_boot, platform_boot and ssd_boot are built before Ubuntu runs tools/check-uefi-wsl.py in both regular and Quick mode. Removing just those lines reproduced the original script hash. In an isolated copy missing QEMU the same invocation threw FAIL wsl.exe (1) and PowerShell exited 1. No changes to m17 through m27 or existing checks.
+
+Clean Release ALL_BUILD and 11 auxiliary targets passed. Both full logs showed all 42 distinct CTest names and IDs, 52 Python tests, 24 UEFI unit cases, 3 WSL firmware scenarios and the final M28 checks passing. After an app restart the confirmation run recorded tools/check.ps1 exit 0. See build/rebuild-wsl-firmware.log, build/check-wsl-firmware-confirm.log and build/negative-wsl-firmware.log. The firmware scenarios exercise the research guest only.
+
+## 2026-12-20 | Verified guest displays and WHP keyboard input
+Rechecked the Microsoft inquiries in iCloud. ID@Xbox and IPLA still have only automatic receipts. Neither granted nor denied authorization. No message sent.
+
+The existing WSL check now verifies fresh QEMU RGB pixels of the research kernel completion text and all eight CPU labels on the multicore screens. The M11, M12, installer and cold-boot captures passed. Five negative tests rejected blank, missing-CPU, wrong-stage, short and trailing-data inputs. The optional --save-frames output is documented in m28/platform.md. The four QEMU PNG previews in build/guest-boot-frames matched the verified PPMs pixel for pixel. For the signed WHP guest, keyboard state now handles held keys, autorepeat, quick taps, combinations, focus loss and keyboard B. The signed_probe test exercised guest reactions and D3D12 readback.
+
+Clean Release ALL_BUILD plus 11 auxiliary targets passed. tools/check.ps1 exit 0 with all 42 CTest IDs, 52 Python tests, 24 UEFI cases and 3 WSL firmware runs. No m17 through m27 or check.ps1 edits. Source changes in firmware/signed/boot.py, firmware/signed/ssd.py, firmware/signed/boot_display.py, tools/check-uefi-wsl.py, scanout.hpp, platform_services.hpp and m28/platform.md. See build/rebuild-guest-display.log, build/check-guest-display.log, build/verify-guest-display.log, build/save-research-frames.log and build/xsx-input-display-target.log.
+
+Real M28 session 20261220T050138686845Z matched 46 of 46 packages. The SystemOS check returned ProviderUnavailable (10), execution_authorized false. All four session files retained their hashes. Only the project's research kernel booted. An authorized SystemOS provider and supported platform are still required before testing Xbox Home.
+
+## 2026-12-20 | Full validation with local RSA comparison keys present
+The checkout's tools/check.ps1 already invoked tools/check-uefi-wsl.py. Its initial key guard counted all files under keys/ and failed when the user's RSA PEM comparison pair was present. Narrowed the guard to require exactly the pinned 32-byte research .pub file, without loading or trusting PEMs and without removing them.
+
+The full tools/check.ps1 passed: M28 Python tests, Release targets, 24 UEFI handoff/arena cases, three isolated WSL signed-research firmware scenarios and display assertions, all 42 CTests, fresh WHP session/event checks, 46/46 XVD inventory, synthetic NTFS and crypto controls, and final M28 schema checks. No m17 through m27 sources changed. The runner only booted project research kernels; Xbox SystemOS/Home was not executed.
+
+## Original Linux research-guest dashboard
+Added an original console-style dashboard to the Linux research guest, launched with `build/Release/xsx.exe dashboard`. The hidden `dashboard-test` path injects Right, Enter, Backspace and Escape, checks eight rendered frames and the guest framebuffer, and proves return to Home. Its explicit readiness and success markers keep the VM completion gate strict. The dashboard CTest passed, as did the full 42-test CTest run including the existing Linux graphics regressions. All M28 Python tests and the UEFI/WSL research-boot checks also passed. `tools/check.ps1` then failed in its final M28 schema-validation stage: `python -c $validate` lost quotes around the embedded Python set literals and raised `NameError: name 'seq' is not defined` at the validator. This unrelated check-script issue was left unchanged. This dashboard is a standalone research-guest UI, not Xbox SystemOS or Xbox Home.
+
+## XSX-VM desktop shortcut dashboard mode
+Updated `C:\Users\legos\Desktop\XSX-VM.lnk` to invoke `launch-xsx.ps1 -Dashboard`, retaining its PowerShell target, project working directory, and icon. The launcher still builds `xsx` first, then starts the original Linux research-guest dashboard; its default M28 capture/viewer behavior remains unchanged. PowerShell AST validation and the desktop shortcut target check passed, and CTest `dashboard` passed. The shortcut launches the research dashboard, not Xbox SystemOS/Home.
+
+## M28 dashboard launch and resizable guest display
+Added a Boot dashboard action to the M28 viewer. It launches the existing Release `xsx.exe dashboard` in a separate process, prevents duplicate runs, reports missing builds and launch/exit errors, and leaves dashboard lifetime independent of the viewer. The DXGI window is now resizable/maximizable, and its fixed 640x360 guest framebuffer is scaled by the swap chain to fit the window. The hidden dashboard regression resizes its window before checking that rendering and navigation continue. All 17 M28 viewer tests and all 43 CTests passed. The broader M28 discovery run could not import `test_signature_audit` on Windows because `cryptography` is unavailable; no dependencies were installed.
+
+## XSX-VM desktop launcher main-app mode
+Updated `C:\Users\legos\Desktop\XSX-VM.lnk` to invoke `launch-xsx.ps1` without `-Dashboard`, so it performs the normal M28 capture/viewer startup and exposes the viewer's Boot dashboard action. Kept the PowerShell target, project working directory, and icon. Reopened the shortcut to verify the argument and preserved settings.
+
+## Offline OSU ZIP inspection
+Added an **Open OSU ZIP…** action to the M28 viewer. It opens the selected archive in the existing Platform evidence flow for explicit, read-only **Check boot media** comparison against the selected session. The ZIP is never extracted or executed; the app does not present it as a Windows-style PC recovery drive. Validated local `OSU1_ZipDrop/OSU1.zip` against the latest research-session integrity records: host.xvd, ScarlettHost.xvd, system.xvd and updater.xvd all matched; System OS metadata declares 45,060,096 user-data bytes and a UserDataHash is present, but content, publisher trust, VBI and boot remain unverified. All 18 M28 viewer tests passed. No Xbox SystemOS execution was attempted.
+
+## WHP research-guest host CPU placement
+The 8-vCPU Linux research guest now queries Windows CPU-set topology at runtime and assigns each vCPU thread to a distinct physical core where possible, ordering by Windows efficiency class (higher first) and preferring unparked CPU sets; SMT siblings fill any shortfall. No processor exclusivity or host-wide settings are applied. Build and live verification passed on the 275HX host; `dashboard-test` logged VP placements on class 1 physical cores and completed, and CTests `linux7` and `dashboard` passed. This does not make the fixed guest topology QEMU-compatible or load retail Xbox SystemOS. QEMU/OVMF remains limited to the project’s signed research-kernel tests.

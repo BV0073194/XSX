@@ -1,7 +1,7 @@
 #pragma once
 namespace boot_probe
 {
-inline int run()
+inline int run(PlatformMode mode = PlatformMode::Recovery)
 {
     cout << "Development kernel self-test (independent of Xbox media)" << endl;
     require(verified(payload));
@@ -19,6 +19,6 @@ inline int run()
     xbox::lab_boot::Page page{};
     require(!code.empty() && code.size() <= page.size());
     memcpy(page.data(), code.data(), code.size());
-    return runPlatform(page);
+    return runPlatform(page, mode);
 }
 }

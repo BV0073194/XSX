@@ -34,16 +34,10 @@ u64 page() {
   memset((void *)addr, 0, 4096);
   return addr;
 }
-u64 paging(u64 size, u64 step) {
-  check(step >= 40, 0x11);
-  for (u64 i = 0; i + step <= size; i += step) {
-    auto d = (u64 *)(memoryMap + i);
-    if (u32(d[0]) == 7 && d[1] >= 0x100000 && d[3] >= 64 && d[1] < 0x40000000) {
-      freePage = d[1];
-      freeEnd = freePage + 64 * 4096;
-      break;
-    }
-  }
+u64 paging(u64 arena) {
+  check(arena != 0, 0x11);
+  freePage = arena;
+  freeEnd = arena + boot_services::arenaBytes;
   auto root = (u64 *)page();
   auto pdpt = (u64 *)page();
   root[0] = u64(pdpt) | 3;

@@ -1,0 +1,6 @@
+[submodule "vendor/collateral-damage"]
+	path = vendor/collateral-damage
+	url = https://github.com/exploits-forsale/collateral-damage
+[submodule "vendor/solstice"]
+	path = vendor/solstice
+	url = https://github.com/exploits-forsale/solstice

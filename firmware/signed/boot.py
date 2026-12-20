@@ -4,6 +4,7 @@ import hashlib
 import subprocess
 import sys
 import time
+from boot_display import check_display
 
 build = Path(__file__).resolve().parents[2] / "build"
 platform = "--platform" in sys.argv
@@ -62,6 +63,8 @@ def boot(reject=False, visible=False):
             vm.stdin.flush()
             if visible:
                 vm.wait()
+            else:
+                check_display(vm, build, tag, lab / ("screen.png" if platform else "m11.png"))
         finally:
             if vm.poll() is None:
                 vm.stdin.write(b"quit\n")

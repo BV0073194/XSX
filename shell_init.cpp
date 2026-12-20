@@ -84,6 +84,20 @@ extern "C" void startup()
     must("mount", "-t", "ext2", "-o", "nosuid,nodev", "/dev/vda", "/data");
     run("df", "-h", "/data");
     require(call(80, (long)"/data") == 0);
+    if (run("grep", "-qw", "xsx_dashboard", "/proc/cmdline"))
+    {
+        must("echo", "DASHBOARD_READY");
+        if (run("grep", "-qw", "xsx_dashboard_test", "/proc/cmdline"))
+            must("/bin/xsx-dashboard", "test");
+        else
+            must("/bin/xsx-dashboard");
+        must("sync");
+        require(call(80, (long)"/") == 0);
+        must("umount", "/data");
+        must("echo", "DASHBOARD_CLOSED");
+        run("sleep", "1");
+        finish(true);
+    }
     run("dmesg", "-n", "4");
     long gpu = 0;
     if (run("grep", "-qw", "xsx_graphics", "/proc/cmdline"))

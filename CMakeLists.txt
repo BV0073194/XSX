@@ -17,7 +17,7 @@ endif()
 target_compile_features(xsx PRIVATE cxx_std_23)
 target_compile_options(xsx PRIVATE /W4 /EHsc)
 target_include_directories(xsx PRIVATE ${ds}/include ${PROJECT_SOURCE_DIR})
-target_link_libraries(xsx PRIVATE WinHvPlatform dxgi d3d12 ${ds}/lib/x64/dstorage.lib)
+target_link_libraries(xsx PRIVATE WinHvPlatform dxgi d3d12 xinput ${ds}/lib/x64/dstorage.lib)
 add_custom_command(TARGET xsx POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_directory ${ds}/bin/x64 $<TARGET_FILE_DIR:xsx>)
 enable_testing()
 foreach(mode scheduler gpu storage guest long64 protect smp devices apic watchdog eight paging displaydisk diagnostics)
@@ -80,10 +80,12 @@ endif()
 add_custom_command(OUTPUT shell.inc shell.cpio
  COMMAND "${assembler}" ${guest_flags} -c "${PROJECT_SOURCE_DIR}/gpu_client.cpp" -o gpu_client.o
  COMMAND "${ldlinux}" -static --build-id=none -o gpu_client.elf gpu_client.o
+ COMMAND "${assembler}" ${guest_flags} -c "${PROJECT_SOURCE_DIR}/dashboard_client.cpp" -o dashboard_client.o
+ COMMAND "${ldlinux}" -static --build-id=none -o dashboard_client.elf dashboard_client.o
  COMMAND "${assembler}" ${guest_flags} -c "${PROJECT_SOURCE_DIR}/shell_init.cpp" -o shell_init.o
  COMMAND "${ldlinux}" -static --build-id=none -o shell_init.elf shell_init.o
  COMMAND "${PROJECT_BINARY_DIR}/image.exe" shell "${CMAKE_COMMAND}"
- DEPENDS gpu_client.cpp xsx_gpu.h shell_init.cpp images_tool image.exe "${PROJECT_BINARY_DIR}/busybox.deb" VERBATIM)
+ DEPENDS gpu_client.cpp dashboard_client.cpp xsx_gpu.h shell_init.cpp image.rs images_tool image.exe "${PROJECT_BINARY_DIR}/busybox.deb" VERBATIM)
 target_sources(xsx PRIVATE ${PROJECT_BINARY_DIR}/shell.inc)
 add_custom_command(TARGET xsx POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different "${PROJECT_BINARY_DIR}/shell.cpio" $<TARGET_FILE_DIR:xsx>)
 add_test(NAME virtqueue COMMAND xsx virtqueue)
@@ -92,7 +94,9 @@ set_tests_properties(linux8 PROPERTIES SKIP_RETURN_CODE 77)
 target_link_libraries(xsx PRIVATE d3dcompiler)
 add_test(NAME linux7 COMMAND xsx linux7-test)
 set_tests_properties(linux7 PROPERTIES TIMEOUT 40 SKIP_RETURN_CODE 77)
-set_tests_properties(linux8 linux7 PROPERTIES RESOURCE_LOCK m6test)
+add_test(NAME dashboard COMMAND xsx dashboard-test)
+set_tests_properties(dashboard PROPERTIES TIMEOUT 50 SKIP_RETURN_CODE 77)
+set_tests_properties(linux8 linux7 dashboard PROPERTIES RESOURCE_LOCK m6test)
 add_test(NAME net-bounds COMMAND xsx net-bounds)
 
 
@@ -123,6 +127,9 @@ add_executable(xvd_signature_test xvd_signature_test.cpp)
 target_compile_features(xvd_signature_test PRIVATE cxx_std_23)
 target_link_libraries(xvd_signature_test PRIVATE bcrypt)
 add_dependencies(xsx xvd_signature_test)
+add_executable(boot_services_test firmware/signed/boot_services_test.cpp)
+target_compile_features(boot_services_test PRIVATE cxx_std_20)
+add_dependencies(xsx boot_services_test)
 add_test(NAME signature_pss COMMAND xvd_signature_test)
 set_tests_properties(signature_pss PROPERTIES TIMEOUT 45)
 add_test(NAME lab_handoff COMMAND xsx --xbox --handoff-test)
@@ -166,7 +173,7 @@ add_custom_command(OUTPUT signed-esp.img rejected-esp.img
  COMMAND "${assembler}" ${lab_flags} -I. -DNEGATIVE_TEST -c "${lab}/loader.cpp" -o reject.obj
  COMMAND "${efi_linker}" ${lab_link} /out:reject.efi reject.obj auth/release/xsx_auth.lib
  COMMAND "${PROJECT_BINARY_DIR}/make_esp.exe" reject.efi rejected-esp.img
- DEPENDS xsx-esp.img firmware/efi.hpp "${lab}/kernel.cpp" "${lab}/loader.cpp" "${lab}/src/lib.rs" "${lab}/src/sign.rs" "${lab}/Cargo.toml" "${lab}/Cargo.lock" VERBATIM)
+ DEPENDS xsx-esp.img firmware/efi.hpp "${lab}/kernel.cpp" "${lab}/boot_services.hpp" "${lab}/loader.cpp" "${lab}/src/lib.rs" "${lab}/src/sign.rs" "${lab}/Cargo.toml" "${lab}/Cargo.lock" VERBATIM)
 add_custom_target(signed_boot DEPENDS signed-esp.img rejected-esp.img)
 add_custom_target(signed_check
  COMMAND python "${lab}/boot.py" --test DEPENDS signed_boot VERBATIM)

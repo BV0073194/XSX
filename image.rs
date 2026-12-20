@@ -104,6 +104,11 @@ fn main() -> std::io::Result<()> {
             );
             a.add("init", 0o100755, &fs::read("shell_init.elf")?);
             a.add("bin/xsx-gpu", 0o100755, &fs::read("gpu_client.elf")?);
+            a.add(
+                "bin/xsx-dashboard",
+                0o100755,
+                &fs::read("dashboard_client.elf")?,
+            );
             fs::write("shell.cpio", a.finish())?;
             fs::write(
                 "shell.inc",

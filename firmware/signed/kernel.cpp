@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 #include "../efi.hpp"
+#include "boot_services.hpp"
 #ifdef SSD
 #define MILESTONE "M15"
 #elif defined(PLATFORM)
@@ -18,7 +19,7 @@ struct Video {
 };
 static volatile u32 *pixels;
 static u32 stride;
-static u8 memoryMap[256 * 1024];
+alignas(8) static u8 memoryMap[256 * 1024];
 struct __attribute__((packed)) Gate {
   u16 low, cs;
   u8 ist, type;
@@ -103,16 +104,16 @@ extern "C" u64 efi_main(void *image, u64 *system) {
   logline(MILESTONE " kernel entry");
 #ifdef PLATFORM
   prepare(services, system);
+  constexpr bool needArena = true;
+#else
+  constexpr bool needArena = false;
 #endif
-  u64 key, step, size;
-  u32 version;
-  for (int attempt = 0;; attempt++) {
-    size = sizeof(memoryMap);
-    if (attempt == 3 || services[4](&size, memoryMap, &key, &step, &version))
-      stop(2);
-    if (!services[26](image, key))
-      break;
-  }
+  auto map = boot_services::handoff(
+      image, memoryMap, sizeof(memoryMap),
+      reinterpret_cast<boot_services::GetMemoryMap>(services[4]),
+      reinterpret_cast<boot_services::ExitBootServices>(services[26]), needArena);
+  if (!map.size)
+    stop(2);
   asm volatile("cli" ::: "memory");
   logline(MILESTONE " ExitBootServices OK");
   u16 cs;
@@ -139,7 +140,7 @@ extern "C" u64 efi_main(void *image, u64 *system) {
 #else
   draw(left + 44, top + 78, "SIGNED KERNEL", 5, white);
 #endif
-  auto root = paging(size, step);
+  auto root = paging(map.arena);
   acpi();
   message(141, "PRIVATE PAGE TABLES    ACPI MADT VALID", muted);
   startCpus(root);
