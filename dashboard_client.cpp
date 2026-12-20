@@ -228,6 +228,42 @@ static void drawDataEntries(volatile u32 *p, int x, int y)
     if (!shown)
         text(p, x, y, "EMPTY EXT2 VOLUME", 1, color(139, 162, 183));
 }
+static unsigned readProcUint(const char *path, const char *prefix)
+{
+    long fd = sys(2, (long)path, 0, 0, 0, 0, 0);
+    if (fd < 0)
+        return 0;
+    char buf[512];
+    long n = sys(0, fd, (long)buf, sizeof(buf) - 1, 0, 0, 0);
+    sys(3, fd, 0, 0, 0, 0, 0);
+    if (n <= 0)
+        return 0;
+    buf[n] = 0;
+    const char *s = buf;
+    if (prefix[0])
+    {
+        s = nullptr;
+        for (long i = 0; i < n; ++i)
+        {
+            long j = 0;
+            while (prefix[j] && i + j < n && buf[i + j] == prefix[j])
+                ++j;
+            if (!prefix[j])
+            {
+                s = buf + i + j;
+                break;
+            }
+        }
+        if (!s)
+            return 0;
+    }
+    while (*s == ' ' || *s == '\t')
+        ++s;
+    unsigned val = 0;
+    while (*s >= '0' && *s <= '9')
+        val = val * 10u + unsigned(*s++ - '0');
+    return val;
+}
 static void draw(volatile u32 *p, const Dashboard &d)
 {
     if (d.page == Home)
@@ -327,8 +363,8 @@ static void draw(volatile u32 *p, const Dashboard &d)
             text(p, x, y + 17, buf, 2, color(242, 247, 252));
         };
         drawNum(52, 224, "FRAMES", d.frames);
-        drawNum(196, 224, "OPENS", d.opens);
-        drawNum(392, 224, "BACKS", d.backs);
+        drawNum(196, 224, "UPTIME S", readProcUint("/proc/uptime", ""));
+        drawNum(392, 224, "FREE MIB", readProcUint("/proc/meminfo", "MemAvailable:") / 1024u);
     }
     else
     {
