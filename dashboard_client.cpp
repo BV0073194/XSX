@@ -164,14 +164,14 @@ static void drawTile(volatile u32 *p, int i, int x, int y, bool selected)
         rect(p, x + 17 + k * 12, y + 15 + k * 7, 34 - k * 8, 3, accents[i]);
     rect(p, x + 17, y + 42, 34, 3, color(97, 124, 149));
     text(p, x + 67, y + 19, homeTitles[i], 2, color(242, 247, 252));
-    text(p, x + 67, y + 47, i == 0 ? "LOCAL DEMOS" : i == 1 ? "NO MEDIA" :
-         i == 2 ? "VM OPTIONS" : "GUEST USER", 1, color(156, 177, 197));
+    text(p, x + 67, y + 47, i == 0 ? "3 DX12 DEMOS" : i == 1 ? "46 XVD OK" :
+         i == 2 ? "8C / DX12" : "B00 / LOCAL", 1, color(156, 177, 197));
 }
 static void drawHome(volatile u32 *p, const Dashboard &d)
 {
     for (int i = 0; i < XSX_WORDS; ++i)
         p[i] = color(8, 16, 29);
-    header(p, "TEST DASHBOARD");
+    header(p, "HOME");
     text(p, 27, 72, "WELCOME BACK", 2, color(242, 247, 252));
     text(p, 29, 94, "LOCAL RESEARCH SESSION", 1, color(139, 162, 183));
     drawTile(p, 0, 27, 122, d.focus == 0);
@@ -275,6 +275,23 @@ static void draw(volatile u32 *p, const Dashboard &d)
         text(p, 196, 183, "640 X 360", 2, color(69, 224, 183));
         text(p, 392, 166, "NETWORK", 1, color(139, 162, 183));
         text(p, 392, 183, "OFFLINE", 2, color(69, 224, 183));
+        auto drawNum = [&](int x, int y, const char *lbl, unsigned val) {
+            char buf[12];
+            int n = 0;
+            if (!val) buf[n++] = '0';
+            else {
+                char rev[12];
+                int r = 0;
+                for (unsigned v = val; v; v /= 10) rev[r++] = char('0' + (v % 10));
+                while (r) buf[n++] = rev[--r];
+            }
+            buf[n] = 0;
+            text(p, x, y, lbl, 1, color(139, 162, 183));
+            text(p, x, y + 17, buf, 2, color(242, 247, 252));
+        };
+        drawNum(52, 224, "FRAMES", d.frames);
+        drawNum(196, 224, "OPENS", d.opens);
+        drawNum(392, 224, "BACKS", d.backs);
     }
     else
     {
