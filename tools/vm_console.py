@@ -9,6 +9,8 @@ import zlib
 
 from PIL import Image
 
+from .vm_library import PROFILE
+
 
 ROOT = Path(__file__).resolve().parents[1]
 KEYS = {"Up": "up", "Down": "down", "Left": "left", "Right": "right", "Return": "ret",
@@ -76,10 +78,11 @@ def dashboard_events(pipe):
 
 class Session:
     def __init__(self, profile):
-        if profile not in ("m11", "m12", "ssd", "dashboard", "windows", "ubuntu"):
+        self.custom = bool(PROFILE.fullmatch(profile))
+        if not self.custom and profile not in ("m11", "m12", "ssd", "dashboard", "windows", "ubuntu"):
             raise ValueError("Unknown research guest")
         self.dashboard = profile == "dashboard"
-        self.desktop = profile in ("windows", "ubuntu")
+        self.desktop = self.custom or profile in ("windows", "ubuntu")
         self.events = queue.Queue(maxsize=48)
         if self.dashboard:
             args = [str(ROOT / "build/Release/xsx.exe"), "dashboard-console"]
@@ -126,7 +129,8 @@ class Session:
     def send(self, command):
         if self.desktop:
             from .desktop_guest import is_desktop_input
-            if command not in ("pause", "resume", "stop") and not is_desktop_input(command):
+            if (command not in ("pause", "resume", "stop") and not (self.custom and command == "shutdown")
+                    and not is_desktop_input(command)):
                 raise ValueError("Unknown desktop control")
         elif command not in (DESKTOP_COMMANDS if self.dashboard else COMMANDS):
             raise ValueError("Unknown VM control")

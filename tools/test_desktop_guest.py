@@ -1,6 +1,7 @@
 """Exercise desktop launch isolation, display and power control without starting QEMU."""
 import io
 import json
+import os
 from pathlib import Path
 import queue
 import subprocess
@@ -52,6 +53,136 @@ class DesktopGuestTests(unittest.TestCase):
                 self.assertTrue(all("readonly=on," in drive for drive in drives[1:]))
                 self.assertTrue(drives[0].endswith("windows.qcow2" if profile == "windows" else "ubuntu-xsx.qcow2"))
                 self.assertEqual("recovery.ntfs" in str(args), profile == "ubuntu")
+
+    def custom(self):
+        profile = "ws-" + "a" * 32
+        folder = self.root / profile
+        folder.mkdir()
+        disk = folder / "disk.qcow2"
+        disk.write_bytes(b"fixture")
+        media = self.root / "installer,one.iso"
+        media.write_bytes(b"read-only")
+        package = self.root / "m22/edk/usr/share/OVMF"
+        package.mkdir(parents=True)
+        with (package / "OVMF_CODE_4M.fd").open("wb") as code:
+            code.truncate(3653632)
+        (package / "OVMF_VARS_4M.fd").write_bytes(b"V" * 540672)
+        machine = dict(id=profile, name="User name,debug=on", cpus=6, memory_mb=8192, disk=disk, iso=media)
+        self.enterContext(patch("tools.vm_library.load_machine", return_value=machine))
+        return machine
+
+    def test_registered_machine_uses_persistent_nvme_and_optional_read_only_cd(self):
+        machine = self.custom()
+        profile = machine["id"]
+        with patch.object(desktop.subprocess, "Popen") as start:
+            desktop.run(profile, dry_run=True)
+            start.assert_not_called()
+        self.assertEqual([p.name for p in machine["disk"].parent.iterdir()], ["disk.qcow2"])
+        args, _ = desktop.launch_args(profile)
+        for flag, value in (("-name", profile), ("-m", "8192"), ("-smp", "6,sockets=1,cores=6,threads=1"),
+                            ("-display", "none"), ("-nic", "none"), ("-qmp", "stdio")):
+            self.assertEqual(args[args.index(flag) + 1], value)
+        self.assertNotIn(machine["name"], str(args))
+        self.assertNotIn("snapshot", str(args))
+        drives = [args[i + 1] for i, flag in enumerate(args) if flag == "-drive"]
+        self.assertEqual(len(drives), 4)
+        self.assertIn("readonly=on", drives[0])
+        self.assertTrue(drives[1].endswith("/uefi-vars.fd"))
+        self.assertNotIn("readonly", drives[1])
+        self.assertIn("format=qcow2,file=", drives[2])
+        self.assertNotIn("readonly", drives[2])
+        self.assertIn("media=cdrom,format=raw,readonly=on", drives[3])
+        self.assertIn("installer,,one.iso", drives[3])
+        self.assertIn("ide-cd,drive=installer,bootindex=1", args)
+        self.assertTrue(any(arg.startswith("nvme,") and arg.endswith("bootindex=2") for arg in args))
+        machine["iso"] = None
+        args, _ = desktop.launch_args(profile)
+        self.assertNotIn("installer", str(args))
+        self.assertTrue(any(arg.startswith("nvme,") and arg.endswith("bootindex=1") for arg in args))
+
+    def test_rejects_unmanaged_or_malformed_machine_settings(self):
+        machine = self.custom()
+        profile = machine["id"]
+        for change in (dict(cpus=0), dict(cpus=True), dict(memory_mb="2048,slots=2"),
+                       dict(id="ws-" + "b"*32), dict(disk=self.root / "disk.qcow2"),
+                       dict(iso=machine["disk"])):
+            with self.subTest(change=change), patch.dict(machine, change), self.assertRaises(ValueError):
+                desktop.launch_args(profile)
+        with patch("tools.vm_library.load_machine") as load, self.assertRaises(ValueError):
+            desktop.launch_args(profile + "/../other")
+        load.assert_not_called()
+        target = machine["disk"].with_name("uefi-vars.fd")
+        target.write_bytes(b"truncated")
+        with self.assertRaisesRegex(ValueError, "variable store"):
+            desktop.launch_args(profile)
+        self.assertEqual(target.read_bytes(), b"truncated")
+        machine["iso"].unlink()
+        target.unlink()
+        with self.assertRaises(FileNotFoundError):
+            desktop.launch_args(profile)
+
+    @unittest.skipUnless(os.name == "nt", "Windows exclusive file lock")
+    def test_managed_uefi_store_persists_across_exclusive_sessions(self):
+        machine = self.custom()
+        profile = machine["id"]
+        args, template = desktop.launch_args(profile)
+        variables = machine["disk"].with_name("uefi-vars.fd")
+        original = template.read_bytes()
+        with desktop._claim_machine(template, variables):
+            self.assertEqual(variables.read_bytes(), original)
+            with self.assertRaisesRegex(RuntimeError, "already in use"):
+                with desktop._claim_machine(template, variables):
+                    self.fail("Duplicate writer admitted")
+            variables.write_bytes(b"W" * len(original))
+        with desktop._claim_machine(template, variables):
+            self.assertEqual(variables.read_bytes(), b"W" * len(original))
+        self.assertEqual(template.read_bytes(), original)
+        self.assertEqual(machine["iso"].read_bytes(), b"read-only")
+        self.assertEqual(machine["disk"].read_bytes(), b"fixture")
+
+    def test_acpi_shutdown_waits_for_guest_and_never_sends_quit(self):
+        ok = {"return": {}}
+        running = {"return": {"running": True}}
+        vm = fake_vm({"QMP": {}}, ok, ok, running, ok, {"return": {"running": False}}, ok, running, ok)
+        vm.poll.side_effect = [None, None, 0]
+        vm.returncode = 0
+        commands = queue.Queue()
+        commands.put("pause")
+        commands.put("shutdown")
+        desktop.stream(vm, self.root, commands, persistent=True)
+        requests = [json.loads(raw)["execute"] for raw in vm.stdin.getvalue().splitlines()]
+        self.assertEqual(requests, ["qmp_capabilities", "cont", "query-status", "stop",
+                                    "query-status", "cont", "query-status", "system_powerdown"])
+        vm.kill.assert_not_called()
+        self.assertFalse(desktop.is_desktop_input("shutdown"))
+
+    def test_acpi_race_accepts_only_acknowledged_zero_exit(self):
+        ok = {"return": {}}
+        running = {"return": {"running": True}}
+        event = {"event": "SHUTDOWN", "data": {"guest": True}}
+        for guest_event, code in ((True, 0), (True, 1), (False, 0)):
+            with self.subTest(guest_event=guest_event, code=code):
+                vm = fake_vm({"QMP": {}}, ok, ok, running, ok, *([event] if guest_event else []))
+                vm.wait.return_value = code
+                commands = queue.Queue()
+                commands.put("shutdown")
+                if guest_event and not code:
+                    desktop.stream(vm, self.root, commands, persistent=True)
+                else:
+                    with self.assertRaises((EOFError, RuntimeError)):
+                        desktop.stream(vm, self.root, commands, persistent=True)
+                vm.kill.assert_not_called()
+
+    def test_persistent_eof_is_not_force_power_off(self):
+        commands = queue.Queue()
+        desktop.read_commands(io.BytesIO(), commands, persistent=True)
+        self.assertEqual(commands.get_nowait(), "disconnected")
+        desktop.read_commands(io.BytesIO(b"stop\n"), commands, persistent=True)
+        self.assertEqual(commands.get_nowait(), "stop")
+        vm = fake_vm()
+        vm.wait.side_effect = [OSError(), 0]
+        desktop.shutdown(vm, force=False)
+        vm.kill.assert_not_called()
 
     def test_desktop_input_allowlist_is_strict(self):
         for key in ("up", "ret", "tab", "backspace", "delete", *"abcdefghijklmnopqrstuvwxyz0123456789",

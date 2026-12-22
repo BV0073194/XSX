@@ -2,6 +2,24 @@
   "version": "2.0.0",
   "tasks": [
     {
+      "label": "vm:rebuild-verify",
+      "type": "process",
+      "command": "python",
+      "args": ["-B", "-m", "tools.workstation_release"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "detail": "Clean Release rebuild of all Workstation targets, CTest, ISO verification and full checks.",
+      "problemMatcher": []
+    },
+    {
+      "label": "vm:research-iso",
+      "type": "process",
+      "command": "wsl.exe",
+      "args": ["-d", "Ubuntu", "--", "python3", "-B", "tools/research_iso.py"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "detail": "Build and test the M11 UEFI research CD after the signed boot target has been built.",
+      "problemMatcher": []
+    },
+    {
       "label": "vm:workstation",
       "type": "process",
       "command": "powershell.exe",
@@ -45,7 +63,7 @@
       "label": "vm:test-workstation",
       "type": "process",
       "command": "python",
-      "args": ["-B", "-m", "unittest", "-v", "tools.test_workstation"],
+      "args": ["-B", "-m", "unittest", "-v", "tools.test_workstation", "tools.test_workspace_tabs", "tools.test_vm_library", "tools.test_machine_manager", "tools.test_desktop_guest"],
       "options": { "cwd": "${workspaceFolder}" },
       "detail": "Run the focused XSX Workstation regression tests.",
       "problemMatcher": []

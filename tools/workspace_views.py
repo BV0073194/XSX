@@ -28,23 +28,30 @@ class Tabs(tk.Frame):
         self.library = tk.Button(self, text="Library", bg=STRIP, bd=0, padx=8,
                                  command=lambda: go("library"))
         for key, name in labels.items():
-            item = tk.Frame(self, bg=STRIP)
-            self.items[key] = item
-            button = tk.Button(item, text="  " + name, image=glyph(key, BLUE, 16), compound="left",
-                               relief="flat", bd=0, padx=9, pady=4, bg=STRIP, fg=INK,
-                               activebackground="white", command=lambda k=key: go(k))
-            button.pack(side="left", fill="y")
-            self.buttons[key] = button
-            if key != "start":
-                cross = tk.Button(item, text="×", font=("Segoe UI", 12), fg=MUTED, bd=0, padx=5,
-                                  activebackground="#fbd5d5", activeforeground="#9d2626",
-                                  command=lambda k=key: close(k))
-                cross.pack(side="right", fill="y")
-                self.crosses[key] = cross
-                for child in (button, cross, item):
-                    child.bind("<Button-2>", lambda e, k=key: close(k))
-                    child.bind("<Button-3>", lambda e, k=key: self.context(e, k))
+            self.add(key, name, glyph)
         self.bind("<Configure>", lambda _: self.arrange())
+
+    def add(self, key, name, glyph):
+        go, close = self.go, self.close
+        if len(name) > 23:
+            name = name[:21] + "…"
+        item = tk.Frame(self, bg=STRIP)
+        self.items[key] = item
+        button = tk.Button(item, text="  " + name, image=glyph(key, BLUE, 16), compound="left",
+                           relief="flat", bd=0, padx=9, pady=4, bg=STRIP, fg=INK,
+                           activebackground="white", command=lambda k=key: go(k))
+        button.pack(side="left", fill="y")
+        self.buttons[key] = button
+        if key != "start":
+            cross = tk.Button(item, text="×", font=("Segoe UI", 12), fg=MUTED, bd=0, padx=5,
+                              activebackground="#fbd5d5", activeforeground="#9d2626",
+                              command=lambda k=key: close(k))
+            cross.pack(side="right", fill="y")
+            self.crosses[key] = cross
+            for child in (button, cross, item):
+                child.bind("<Button-2>", lambda e, k=key: close(k))
+                child.bind("<Button-3>", lambda e, k=key: self.context(e, k))
+
 
     def context(self, event, key):
         menu = tk.Menu(self, tearoff=False)
@@ -116,7 +123,7 @@ class Tabs(tk.Frame):
 
 
 class StartPage(tk.Frame):
-    def __init__(self, parent, machines, go, launch, glyph, px):
+    def __init__(self, parent, machines, go, launch, glyph, px, manage):
         super().__init__(parent, bg="white", padx=px(16), pady=px(10))
         self.columnconfigure(0, weight=1)
         self.rowconfigure(2, weight=1)
@@ -127,6 +134,9 @@ class StartPage(tk.Frame):
         tk.Label(header, bg="white", text="Local virtual machines", fg=MUTED).pack(side="right")
         actions = tk.Frame(self, bg="white")
         actions.grid(row=1, sticky="ew", pady=(6, 9))
+        self.manage = manage
+        tk.Button(actions, text="＋  New VM", command=lambda: manage("new"), fg="white", bg=BLUE,
+                  activebackground="#005595", activeforeground="white", bd=0, padx=12, pady=4).pack(side="left", padx=(0, 6))
         for title, key in (("Xbox Home check", "home"), ("Recovery monitor", "monitor"),
                            ("Microsoft materials", "approved")):
             ttk.Button(actions, text=title, command=lambda k=key: go(k)).pack(side="left", padx=(0, 6))
@@ -146,26 +156,41 @@ class StartPage(tk.Frame):
         for key, (name, cpu, disk) in machines.items():
             self.table.insert("", "end", iid=key, text="  " + name, values=("Powered off", cpu, disk),
                               image=glyph("computer", MUTED, 18))
-        self.table.selection_set("dashboard")
-        self.table.focus("dashboard")
+        if machines:
+            first = next(iter(machines))
+            self.table.selection_set(first)
+            self.table.focus(first)
         def selected():
-            return self.table.focus() or "dashboard"
+            return self.table.focus()
         self.table.bind("<Double-Button-1>", lambda e: go(selected()) if self.table.identify_row(e.y) else None)
-        self.table.bind("<Return>", lambda _: go(selected()))
+        self.table.bind("<Return>", lambda _: go(selected()) if selected() else None)
         bottom = tk.Frame(self, bg="white")
         bottom.grid(row=3, sticky="ew", pady=(9, 0))
         self.launch = ttk.Button(bottom, text="Power on", command=lambda: launch(selected()))
         self.launch.pack(side="right")
-        ttk.Button(bottom, text="Open tab", command=lambda: go(selected())).pack(side="right", padx=8)
+        self.open_tab = ttk.Button(bottom, text="Open tab", command=lambda: go(selected()))
+        self.open_tab.pack(side="right", padx=6)
         self.table.bind("<<TreeviewSelect>>", lambda _: self.sync())
-        tk.Label(bottom, text="Double-click a machine to open its tab.", fg=MUTED, bg="white",
-                 font=("Segoe UI", 9)).pack(side="left")
+        self.edit = ttk.Button(bottom, text="CD/DVD…", command=lambda: manage("media", selected()))
+        self.edit.pack(side="left")
+        self.remove = ttk.Button(bottom, text="Remove", command=lambda: manage("remove", selected()))
+        self.remove.pack(side="left", padx=5)
+        self.delete = ttk.Button(bottom, text="Delete…", command=lambda: manage("delete", selected()))
+        self.delete.pack(side="left", padx=(0, 5))
+        ttk.Button(bottom, text="Restore…", command=lambda: manage("restore")).pack(side="left")
+        self.sync()
 
     def sync(self):
         key = self.table.focus()
+        for btn in (self.open_tab, self.launch):
+            btn.state(["!disabled" if key else "disabled"])
+        off = key and self.table.set(key, "power") in ("Powered off", "Failed")
+        for button in (self.remove, self.delete):
+            button.state(["!disabled" if off and key not in {"home", "dashboard"} else "disabled"])
+        self.edit.state(["!disabled" if off and key.startswith("ws-") else "disabled"])
         if key:
             state = self.table.set(key, "power")
-            self.launch.configure(text="Power on" if state in ("Powered off", "Failed") else "Show console")
+            self.launch.configure(text="Review" if key == "home" else "Power on" if off else "Show console")
 
 
 def materials(parent):

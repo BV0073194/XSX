@@ -23,11 +23,15 @@ Invoke-Checked python @('-B','-m','unittest','-v','m28.test_system_vbi')
 Invoke-Checked python @('-B','-m','unittest','-v','tools.test_check_home')
 Invoke-Checked python @('-B','-m','unittest','-v','tools.test_workstation')
 Invoke-Checked python @('-B','-m','unittest','-v','tools.test_gamepad')
-Invoke-Checked python @('-B','-m','unittest','-v','tools.test_vm_guest','tools.test_desktop_guest','tools.test_recovery_panel','tools.test_workspace_tabs')
+Invoke-Checked python @('-B','-m','unittest','-v','tools.test_vm_guest','tools.test_desktop_guest','tools.test_recovery_panel','tools.test_workspace_tabs','tools.test_vm_library','tools.test_machine_manager','tools.test_research_iso')
 Invoke-Checked cmake @('--build','build','--config','Release','--target','xsx')
 Invoke-Checked '.\build\Release\boot_services_test.exe' @()
 Invoke-Checked cmake @('--build','build','--config','Release','--target','signed_boot','platform_boot','ssd_boot')
 Invoke-Checked wsl.exe @('-d','Ubuntu','--','python3','-B','tools/check-uefi-wsl.py')
+if (!$Quick) {
+    Invoke-Checked wsl.exe @('-d','Ubuntu','--','python3','-B','tools/research_iso.py','--dry-run')
+    Invoke-Checked wsl.exe @('-d','Ubuntu','--','python3','-B','tools/research_iso.py')
+}
 $filter = if ($Quick) { 'signature_pss|m27_handoff' } else { '.*' }
 # m21_chain, m25_provider and m27_handoff exclusively open the same test SSD.
 if (!$Quick) {
