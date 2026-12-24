@@ -7,6 +7,11 @@ import tempfile
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
+if not __package__:
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    __package__ = "tools"
+
 from . import vm_library
 from .vm_console import ROOT
 

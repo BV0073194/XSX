@@ -10,6 +10,7 @@ from boot_display import check_display
 
 build = Path(__file__).resolve().parents[2] / "build"
 lab = build / "m15"
+lab.mkdir(parents=True, exist_ok=True)
 qemu = build / "qemu/qemu-system-x86_64.exe"
 image_tool = build / "qemu/qemu-img.exe"
 parser = argparse.ArgumentParser()
@@ -101,7 +102,14 @@ if args.test:
         (temp/"installer/esp.img").write_bytes((lab/"installer/esp.img").read_bytes())
         install(temp/"test")
 elif args.boot:
-    run(lab/"ssd",False)
+    target=lab/"ssd"
+    if (target/"internal.qcow2").is_file():
+        run(target,False)
+    else:
+        if target.exists():
+            raise SystemExit(f"Incomplete SSD directory {target}; remove it before installing.")
+        print("SSD directory",target,flush=True)
+        install(target)
 else:
     target=lab/"ssd"
     if target.exists():

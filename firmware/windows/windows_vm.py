@@ -11,6 +11,7 @@ import time
 
 build = Path(__file__).resolve().parents[2] / "build"
 folder = build / "m16"
+folder.mkdir(parents=True, exist_ok=True)
 qemu = build / "qemu/qemu-system-x86_64.exe"
 disk = folder / "windows.qcow2"
 parser = argparse.ArgumentParser()

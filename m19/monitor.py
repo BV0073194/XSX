@@ -12,11 +12,14 @@ chain = "--chain" in sys.argv
 number = 20 if chain else 19
 out = root / f"build/m{number}"
 out.mkdir(parents=True, exist_ok=True)
-# Follow CMake's active build mode even when an older candidate is on disk.
+# Follow CMake's active build mode, falling back to Release before publish.
 cache = root / "build/CMakeCache.txt"
 staged = ("XSX_STAGE:BOOL=ON" in cache.read_text(encoding="utf8", errors="replace").splitlines()
-          if cache.is_file() else (root / "build/candidate/Release/xsx.exe").exists())
-exe = root / ("build/candidate" if staged else "build") / "Release/xsx.exe"
+          if cache.is_file() else False)
+candidate = root / "build/candidate/Release/xsx.exe"
+release = root / "build/Release/xsx.exe"
+exe = (candidate if staged and candidate.is_file() else release if release.is_file()
+       else candidate if candidate.is_file() else release)
 bg, card, ink, dim = "#09111b", "#122132", "#f0f6ff", "#a1bbd1"
 green, blue, gold, red = "#50e7bb", "#82c6ff", "#ffc879", "#ff8e89"
 win = tk.Tk()

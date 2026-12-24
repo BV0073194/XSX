@@ -3,9 +3,13 @@ import argparse
 from datetime import datetime, timezone
 import json
 import subprocess
+import sys
 import threading
 import zipfile
 from pathlib import Path
+
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from m27.monitor import RIPS, STAGES, run
 from m28 import boot_inventory, monitor, platform_report, system_vbi

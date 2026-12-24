@@ -7,6 +7,11 @@ from tkinter import messagebox, ttk
 
 from PIL import Image, ImageTk
 
+if not __package__:
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    __package__ = "tools"
+
 from . import check_home
 from m28 import monitor
 

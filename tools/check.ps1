@@ -1,6 +1,20 @@
 param([switch]$Quick)
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot)
+function Resolve-BuildTool([string]$Key, [string]$Fallback) {
+    $cache = Join-Path (Get-Location) 'build\CMakeCache.txt'
+    if (Test-Path -LiteralPath $cache) {
+        foreach ($line in Get-Content -LiteralPath $cache) {
+            if ($line.StartsWith($Key + '=')) {
+                $candidate = $line.Substring($Key.Length + 1).Trim()
+                if ($candidate -and (Test-Path -LiteralPath $candidate)) { return $candidate }
+            }
+        }
+    }
+    return $Fallback
+}
+$cmake = Resolve-BuildTool 'CMAKE_COMMAND:INTERNAL' 'cmake'
+$ctest = Resolve-BuildTool 'CMAKE_CTEST_COMMAND:INTERNAL' 'ctest'
 function Assert-Check($Condition, $Name) {
     if (!$Condition) { throw "FAIL $Name" }
     Write-Output "PASS $Name"
@@ -24,9 +38,9 @@ Invoke-Checked python @('-B','-m','unittest','-v','tools.test_check_home')
 Invoke-Checked python @('-B','-m','unittest','-v','tools.test_workstation')
 Invoke-Checked python @('-B','-m','unittest','-v','tools.test_gamepad')
 Invoke-Checked python @('-B','-m','unittest','-v','tools.test_vm_guest','tools.test_desktop_guest','tools.test_recovery_panel','tools.test_workspace_tabs','tools.test_vm_library','tools.test_machine_manager','tools.test_research_iso')
-Invoke-Checked cmake @('--build','build','--config','Release','--target','xsx')
+Invoke-Checked $cmake @('--build','build','--config','Release','--target','xsx')
 Invoke-Checked '.\build\Release\boot_services_test.exe' @()
-Invoke-Checked cmake @('--build','build','--config','Release','--target','signed_boot','platform_boot','ssd_boot')
+Invoke-Checked $cmake @('--build','build','--config','Release','--target','signed_boot','platform_boot','ssd_boot')
 Invoke-Checked wsl.exe @('-d','Ubuntu','--','python3','-B','tools/check-uefi-wsl.py')
 if (!$Quick) {
     Invoke-Checked wsl.exe @('-d','Ubuntu','--','python3','-B','tools/research_iso.py','--dry-run')
@@ -35,16 +49,16 @@ if (!$Quick) {
 $filter = if ($Quick) { 'signature_pss|m27_handoff' } else { '.*' }
 # m21_chain, m25_provider and m27_handoff exclusively open the same test SSD.
 if (!$Quick) {
-    $plan = & ctest --test-dir build -C Release --show-only=json-v1
+    $plan = & $ctest --test-dir build -C Release --show-only=json-v1
     if ($LASTEXITCODE) { throw 'FAIL Release test discovery' }
     $names = @((($plan -join "`n") | ConvertFrom-Json).tests.name)
     $required = @('m21_chain','m22_desktop','m23_test_disk','m23_desktop','m25_provider','m27_handoff','dashboard','signed_probe')
     $missing = @($required | Where-Object { $_ -notin $names })
     if ($missing.Count) { throw "FAIL missing Release tests $missing" }
     Assert-Check ($names.Count -ge 43) "Release test inventory ($($names.Count) tests)"
-    Invoke-Checked ctest @('--test-dir','build','-C','Release','--output-on-failure','--no-tests=error','-R','^m21_chain$')
+    Invoke-Checked $ctest @('--test-dir','build','-C','Release','--output-on-failure','--no-tests=error','-R','^m21_chain$')
 }
-Invoke-Checked ctest @('--test-dir','build','-C','Release','--output-on-failure','--no-tests=error','-j','2','-E','^m21_chain$','-R',$filter)
+Invoke-Checked $ctest @('--test-dir','build','-C','Release','--output-on-failure','--no-tests=error','-j','2','-E','^m21_chain$','-R',$filter)
 $report = & python -B m27/monitor.py --once
 Assert-Check ($LASTEXITCODE -eq 0) "fresh WHP session"
 Write-Output "Evidence $report"
@@ -154,16 +168,17 @@ int main() {
         }
     return 6;
 }
-'@ | Set-Content -Encoding ASCII scratch/m28/plain.cpp
+'@ | Set-Content -Encoding UTF8 scratch/m28/plain.cpp
 $vswhere="${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
 $vs=& $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
 if (!$vs) { throw 'FAIL MSVC tools missing' }
 $env:M28_VS=$vs
 @'
 @echo off
+set "PATH=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer;%PATH%"
 call "%M28_VS%\Common7\Tools\VsDevCmd.bat" -host_arch=x64 -arch=x64 -no_logo || exit /b 1
 cl /nologo /std:c++latest /EHsc /I. scratch\m28\plain.cpp /Foscratch\m28\plain.obj /Fescratch\m28\plain.exe
-'@ | Set-Content -Encoding ASCII scratch/m28/build.cmd
+'@ | Set-Content -Encoding UTF8 scratch/m28/build.cmd
 & .\scratch\m28\build.cmd
 if ($LASTEXITCODE) { throw 'FAIL MSVC build' }
 & .\scratch\m28\plain.exe

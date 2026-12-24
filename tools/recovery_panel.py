@@ -5,6 +5,10 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import ttk
 
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    __package__ = "tools"
+
 from m28 import monitor
 from . import check_home
 from .home_view import AMBER, ERROR, INK, MUTED

@@ -10,11 +10,14 @@ from tkinter.scrolledtext import ScrolledText
 root = Path(__file__).resolve().parents[1]
 out = root / "build/m17"
 out.mkdir(exist_ok=True, parents=True)
-# Follow CMake's active build mode even when an older candidate is on disk.
+# Follow CMake's active build mode, falling back to Release before publish.
 cache = root / "build/CMakeCache.txt"
 staged = ("XSX_STAGE:BOOL=ON" in cache.read_text(encoding="utf8", errors="replace").splitlines()
-          if cache.is_file() else (root / "build/candidate/Release/xsx.exe").exists())
-exe = root / ("build/candidate" if staged else "build") / "Release/xsx.exe"
+          if cache.is_file() else False)
+candidate = root / "build/candidate/Release/xsx.exe"
+release = root / "build/Release/xsx.exe"
+exe = (candidate if staged and candidate.is_file() else release if release.is_file()
+       else candidate if candidate.is_file() else release)
 
 events = queue.Queue()
 bg, panel, ink, muted = "#0b121c", "#142131", "#edf5ff", "#9ab1c8"

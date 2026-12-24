@@ -9,11 +9,14 @@ import tkinter as tk
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "build/m18"
 OUT.mkdir(parents=True, exist_ok=True)
-# Follow CMake's active build mode even when an older candidate is on disk.
+# Follow CMake's active build mode, falling back to Release before publish.
 cache = ROOT / "build/CMakeCache.txt"
 staged = ("XSX_STAGE:BOOL=ON" in cache.read_text(encoding="utf8", errors="replace").splitlines()
-          if cache.is_file() else (ROOT / "build/candidate/Release/xsx.exe").exists())
-EXE = ROOT / ("build/candidate" if staged else "build") / "Release/xsx.exe"
+          if cache.is_file() else False)
+candidate = ROOT / "build/candidate/Release/xsx.exe"
+release = ROOT / "build/Release/xsx.exe"
+EXE = (candidate if staged and candidate.is_file() else release if release.is_file()
+       else candidate if candidate.is_file() else release)
 
 BG, CARD, WHITE, DIM = "#09111c", "#122131", "#f2f7ff", "#a4b9d0"
 MINT, GOLD, RED = "#50e7bb", "#ffca77", "#ff9390"

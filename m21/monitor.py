@@ -20,11 +20,14 @@ if dual:
     comparison = sys.argv[sys.argv.index("--public-key")+1] if "--public-key" in sys.argv else None
 OUT = ROOT / ("build/m27" if handoff else "build/m26" if dual else "build/m25" if provider else "build/m21")
 OUT.mkdir(exist_ok=True, parents=True)
-# Follow CMake's active build mode even when an older candidate is on disk.
+# Follow CMake's active build mode, falling back to Release before publish.
 cache = ROOT / "build/CMakeCache.txt"
 staged = ("XSX_STAGE:BOOL=ON" in cache.read_text(encoding="utf8", errors="replace").splitlines()
-          if cache.is_file() else (ROOT / "build/candidate/Release/xsx.exe").exists())
-EXE = ROOT / ("build/candidate" if staged else "build") / "Release/xsx.exe"
+          if cache.is_file() else False)
+candidate = ROOT / "build/candidate/Release/xsx.exe"
+release = ROOT / "build/Release/xsx.exe"
+EXE = (candidate if staged and candidate.is_file() else release if release.is_file()
+       else candidate if candidate.is_file() else release)
 bg, panel, pad = "#09121c", "#122234", "#1b3246"
 ink, dim, mint, blue, amber, red = "#f4f8ff", "#a8c0d6", "#60ebc1", "#87caff", "#ffce80", "#ff9595"
 win = tk.Tk()

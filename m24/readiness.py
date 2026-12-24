@@ -38,8 +38,11 @@ def run(show):
     target = OUT / "readiness.json"
     report = dict(started=datetime.now(timezone.utc).isoformat(), state="running", keys=[])
     cache = (BUILD / "CMakeCache.txt").read_text()
-    folder = BUILD / ("candidate/Release" if "XSX_STAGE:BOOL=ON" in cache else "Release")
-    app = folder / "xsx.exe"
+    candidate = BUILD / "candidate/Release/xsx.exe"
+    release = BUILD / "Release/xsx.exe"
+    app = (candidate if "XSX_STAGE:BOOL=ON" in cache and candidate.is_file()
+           else release if release.is_file() else candidate if candidate.is_file() else release)
+    signature_tool = BUILD / "Release/xvd_signature_test.exe"
 
     def save():
         temp = target.with_suffix(".tmp")
@@ -55,7 +58,7 @@ def run(show):
     save()
     try:
         show("status", "Checking signature verifier")
-        rc, log = capture("signature.log", folder / "xvd_signature_test.exe")
+        rc, log = capture("signature.log", signature_tool)
         if rc or "Mutated signature and header rejected" not in log:
             raise RuntimeError("Signature self-test failed")
         report["rsa_pss_self_test"] = "passed with synthetic data"

@@ -9,7 +9,8 @@ import tkinter as tk
 from pathlib import Path
 from PIL import Image, ImageTk
 
-os.chdir(Path(__file__).resolve().parents[1])
+root_path = Path(__file__).resolve().parents[1]
+os.chdir(root_path)
 out = Path("build/m23")
 root = tk.Tk()
 root.title("XSX | Milestone 23 | Native WHP")
@@ -38,10 +39,16 @@ status = label(panel, "Click guest to type. Save with\nwpeutil shutdown", "#93a5
 status.pack(anchor="w", pady=5)
 events = queue.Queue()
 flags = sp.CREATE_NO_WINDOW
-if not Path("build/Release/xsx.exe").is_file():
-    raise SystemExit("Build the xsx target first")
-vm = sp.Popen(["build/Release/xsx23.exe","0"],stdin=sp.PIPE,stdout=sp.PIPE, stderr=sp.STDOUT, creationflags=flags)
-xbox = sp.Popen(["build/Release/xsx.exe","xbox-boot","build/recovery.ntfs"],stdout=sp.PIPE, stderr=sp.STDOUT, creationflags=flags)
+cache = root_path / "build/CMakeCache.txt"
+staged = cache.is_file() and "XSX_STAGE:BOOL=ON" in cache.read_text(encoding="utf8", errors="replace")
+candidate = root_path / "build/candidate/Release/xsx.exe"
+release = root_path / "build/Release/xsx.exe"
+xsx = (candidate if staged and candidate.is_file() else release if release.is_file()
+       else candidate if candidate.is_file() else release)
+if not xsx.is_file() or not (root_path / "build/Release/xsx23.exe").is_file():
+    raise SystemExit("Build the xsx targets first")
+vm = sp.Popen([str(root_path / "build/Release/xsx23.exe"),"0"],stdin=sp.PIPE,stdout=sp.PIPE, stderr=sp.STDOUT, creationflags=flags)
+xbox = sp.Popen([str(xsx),"xbox-boot","build/recovery.ntfs"],stdout=sp.PIPE, stderr=sp.STDOUT, creationflags=flags)
 def collect(proc, name):
     with (out/name).open("wb") as f:
         for raw in proc.stdout:

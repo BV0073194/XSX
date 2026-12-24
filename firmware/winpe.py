@@ -5,6 +5,7 @@ import os, struct, sys
 root = Path(__file__).resolve().parents[1] / "build"
 boot = Path(os.environ["SystemRoot"]) / "Boot"
 pe = root / "pe"
+pe.mkdir(parents=True, exist_ok=True)
 tree = {
     "EFI": {"BOOT": {"BOOTX64.EFI": boot / "EFI/bootmgfw.efi"},
             "MICROSOFT": {"BOOT": {"BCD": boot / "DVD/EFI/BCD"}}},
@@ -16,6 +17,7 @@ if "--menu" in sys.argv:
     lab = root / "m13"
     if "--inspect" in sys.argv:
         lab = root / "m14"
+    lab.mkdir(parents=True, exist_ok=True)
     image = lab / "boot-menu.img"
     tree["EFI"]["BOOT"] = {"BOOTX64.EFI": lab / "menu.efi",
                            "LAB.EFI": root / "m12/loader.efi",

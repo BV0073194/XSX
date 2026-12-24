@@ -105,8 +105,11 @@ class Journal:
 
 def run(directory, publish, frames, stop, once):
     cache = ROOT/"build/CMakeCache.txt"
-    folder = "candidate/Release" if "XSX_STAGE:BOOL=ON" in cache.read_text() else "Release"
-    app = ROOT/"build"/folder/"xsx.exe"
+    staged = cache.is_file() and "XSX_STAGE:BOOL=ON" in cache.read_text()
+    candidate = ROOT/"build/candidate/Release/xsx.exe"
+    release = ROOT/"build/Release/xsx.exe"
+    app = (candidate if staged and candidate.is_file() else release if release.is_file()
+           else candidate if candidate.is_file() else release)
     proc = None
     with (directory/"events.jsonl").open("x",encoding="utf8") as stream:
         log = Journal(stream,publish)

@@ -24,6 +24,15 @@ else:
 
 ROOT = Path(__file__).resolve().parents[1]
 COLUMNS = ("Subject", "Integrity", "Signature", "CIK", "Decrypt", "Mount", "PE", "Reason")
+
+
+def xsx_binary():
+    cache = ROOT / "build" / "CMakeCache.txt"
+    staged = cache.is_file() and "XSX_STAGE:BOOL=ON" in cache.read_text(encoding="utf8", errors="replace")
+    candidate = ROOT / "build" / "candidate" / "Release" / "xsx.exe"
+    release = ROOT / "build" / "Release" / "xsx.exe"
+    return (candidate if staged and candidate.is_file() else release if release.is_file()
+            else candidate if candidate.is_file() else release)
 REQUIRED_FIELDS = {"seq", "time", "kind", "subject", "status", "reason", "evidence"}
 VALID = {
     "stage.state": ("MediaVerified", "HandoffAuthorized", "SignatureInvalid"),
@@ -348,7 +357,7 @@ def show_vbi(parent, events_path, archive):
 
 def check_vm_services():
     """Run a new local WHP guest. No command, path or argument comes from recovery media."""
-    binary = ROOT / "build" / "Release" / "xsx.exe"
+    binary = xsx_binary()
     if not binary.is_file():
         raise FileNotFoundError("Build the Release executable before checking VM services.")
     proc = subprocess.run([str(binary), "platform-services"], cwd=ROOT, stdin=subprocess.DEVNULL,
@@ -556,7 +565,7 @@ def main(argv=None, *, system_provider: system_vbi.SystemUserDataProvider | None
             status.set("The research-guest dashboard is already running.")
             return
 
-        binary = ROOT / "build" / "Release" / "xsx.exe"
+        binary = xsx_binary()
         if not binary.is_file():
             status.set("Build the Release xsx target before launching the dashboard.")
             messagebox.showerror("Dashboard unavailable", status.get(), parent=win)
