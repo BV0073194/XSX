@@ -121,15 +121,21 @@ class ViewerTests(unittest.TestCase):
     def test_boot_dashboard_launches_the_research_guest_once(self):
         process = Mock()
         process.poll.return_value = None
-        with patch.object(monitor.subprocess, "Popen", return_value=process) as popen, \
-             patch.object(self.window, "after", return_value="after#1"):
-            self.buttons["Boot dashboard"].invoke()
-            self.buttons["Boot dashboard"].invoke()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            binary = root / "build" / "Release" / "xsx.exe"
+            binary.parent.mkdir(parents=True)
+            binary.write_bytes(b"fixture")
+            with patch.object(monitor, "ROOT", root), \
+                 patch.object(monitor.subprocess, "Popen", return_value=process) as popen, \
+                 patch.object(self.window, "after", return_value="after#1"):
+                self.buttons["Boot dashboard"].invoke()
+                self.buttons["Boot dashboard"].invoke()
 
         popen.assert_called_once()
         command = popen.call_args.args[0]
-        self.assertEqual(command, [str(monitor.ROOT / "build" / "Release" / "xsx.exe"), "dashboard"])
-        self.assertEqual(popen.call_args.kwargs["cwd"], monitor.ROOT)
+        self.assertEqual(command, [str(binary), "dashboard"])
+        self.assertEqual(popen.call_args.kwargs["cwd"], root)
 
     def test_boot_dashboard_reports_a_missing_release_build(self):
         with tempfile.TemporaryDirectory() as directory, \

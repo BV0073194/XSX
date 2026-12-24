@@ -288,13 +288,13 @@ def _provision(name, iso, cpus, memory_mb, disk_gb, options, dry_run, *, disk_by
         record["disk_bytes"] = disk_bytes
     machine = _machine(record, profile)
     _unique_name(machine["name"])
-    if not IMAGE_TOOL.is_file():
-        raise FileNotFoundError(f"Missing disk utility: {IMAGE_TOOL}")
     folder = machine["disk"].parent
     if folder.exists():
         raise FileExistsError(f"VM directory already exists: {folder}")
     if dry_run:
         return machine
+    if not IMAGE_TOOL.is_file():
+        raise FileNotFoundError(f"Missing disk utility: {IMAGE_TOOL}")
 
     # mkdir must succeed exclusively before qemu-img, which would overwrite a
     # file if pointed at an existing installation. Never use VM names as paths.

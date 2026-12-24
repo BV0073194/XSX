@@ -67,6 +67,7 @@ add_custom_command(OUTPUT init.inc
  COMMAND "${assembler}" ${guest_flags} -c "${PROJECT_SOURCE_DIR}/init.cpp" -o init.o
  COMMAND "${ldlinux}" -static --build-id=none -o init.elf init.o
  COMMAND "${PROJECT_BINARY_DIR}/image.exe" init "${CMAKE_COMMAND}"
+ WORKING_DIRECTORY "${PROJECT_BINARY_DIR}"
  DEPENDS init.cpp images_tool image.exe VERBATIM)
 target_sources(xsx PRIVATE ${PROJECT_BINARY_DIR}/init.inc)
 target_link_libraries(xsx PRIVATE bcrypt)
@@ -85,6 +86,7 @@ add_custom_command(OUTPUT shell.inc shell.cpio
  COMMAND "${assembler}" ${guest_flags} -c "${PROJECT_SOURCE_DIR}/shell_init.cpp" -o shell_init.o
  COMMAND "${ldlinux}" -static --build-id=none -o shell_init.elf shell_init.o
  COMMAND "${PROJECT_BINARY_DIR}/image.exe" shell "${CMAKE_COMMAND}"
+ WORKING_DIRECTORY "${PROJECT_BINARY_DIR}"
  DEPENDS gpu_client.cpp dashboard_client.cpp xsx_gpu.h shell_init.cpp image.rs images_tool image.exe "${PROJECT_BINARY_DIR}/busybox.deb" VERBATIM)
 target_sources(xsx PRIVATE ${PROJECT_BINARY_DIR}/shell.inc)
 add_custom_command(TARGET xsx POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different "${PROJECT_BINARY_DIR}/shell.cpio" $<TARGET_FILE_DIR:xsx>)
@@ -143,17 +145,19 @@ add_custom_command(OUTPUT xsx-esp.img
  COMMAND "${efi_linker}" /subsystem:efi_application /entry:efi_main /nodefaultlib /machine:x64 /out:BOOTX64.EFI xsx-efi.obj
  COMMAND "${rustc}" --edition=2024 -O "${PROJECT_SOURCE_DIR}/firmware/fat.rs" -o make_esp.exe
  COMMAND "${PROJECT_BINARY_DIR}/make_esp.exe" BOOTX64.EFI xsx-esp.img
+ WORKING_DIRECTORY "${PROJECT_BINARY_DIR}"
  DEPENDS firmware/main.cpp firmware/efi.hpp firmware/fat.rs VERBATIM)
 add_custom_target(esp DEPENDS xsx-esp.img)
 add_custom_command(OUTPUT firmware.exe
  COMMAND "${rustc}" --edition=2024 -O "${PROJECT_SOURCE_DIR}/firmware/runner.rs" -o firmware.exe
  DEPENDS firmware/runner.rs VERBATIM)
 add_custom_target(firmware_boot DEPENDS firmware.exe xsx-esp.img)
-add_custom_target(firmware_check COMMAND "${PROJECT_BINARY_DIR}/firmware.exe" test DEPENDS firmware_boot VERBATIM)
+add_custom_target(firmware_check COMMAND "${PROJECT_BINARY_DIR}/firmware.exe" test WORKING_DIRECTORY "${PROJECT_BINARY_DIR}" DEPENDS firmware_boot VERBATIM)
 add_custom_command(OUTPUT recovery-esp.img
  COMMAND "${assembler}" --target=x86_64-pc-windows-msvc -DXSX_RECOVERY -std=c++23 -O2 -ffreestanding -fno-stack-protector -fno-exceptions -fno-rtti -mno-red-zone -c "${PROJECT_SOURCE_DIR}/firmware/main.cpp" -o recovery-efi.obj
  COMMAND "${efi_linker}" /subsystem:efi_application /entry:efi_main /nodefaultlib /machine:x64 /out:recovery.efi recovery-efi.obj
  COMMAND "${PROJECT_BINARY_DIR}/make_esp.exe" recovery.efi recovery-esp.img
+ WORKING_DIRECTORY "${PROJECT_BINARY_DIR}"
  DEPENDS xsx-esp.img firmware/efi.hpp firmware/main.cpp firmware/recovery.hpp recovery_index.hpp recovery_layout.hpp VERBATIM)
 add_custom_target(recovery_firmware DEPENDS firmware.exe recovery-esp.img)
 
@@ -173,10 +177,11 @@ add_custom_command(OUTPUT signed-esp.img rejected-esp.img
  COMMAND "${assembler}" ${lab_flags} -I. -DNEGATIVE_TEST -c "${lab}/loader.cpp" -o reject.obj
  COMMAND "${efi_linker}" ${lab_link} /out:reject.efi reject.obj auth/release/xsx_auth.lib
  COMMAND "${PROJECT_BINARY_DIR}/make_esp.exe" reject.efi rejected-esp.img
+ WORKING_DIRECTORY "${PROJECT_BINARY_DIR}"
  DEPENDS xsx-esp.img firmware/efi.hpp "${lab}/kernel.cpp" "${lab}/boot_services.hpp" "${lab}/loader.cpp" "${lab}/src/lib.rs" "${lab}/src/sign.rs" "${lab}/Cargo.toml" "${lab}/Cargo.lock" VERBATIM)
 add_custom_target(signed_boot DEPENDS signed-esp.img rejected-esp.img)
 add_custom_target(signed_check
- COMMAND python "${lab}/boot.py" --test DEPENDS signed_boot VERBATIM)
+ COMMAND python "${lab}/boot.py" --test WORKING_DIRECTORY "${PROJECT_BINARY_DIR}" DEPENDS signed_boot VERBATIM)
 
 set(m12 "${PROJECT_BINARY_DIR}/m12")
 file(MAKE_DIRECTORY "${m12}")
@@ -193,7 +198,7 @@ add_custom_command(OUTPUT m12/signed-esp.img m12/rejected-esp.img
  WORKING_DIRECTORY "${m12}"
  DEPENDS signed-esp.img "${lab}/platform.hpp" recovery_layout.hpp recovery_index.hpp VERBATIM)
 add_custom_target(platform_boot DEPENDS m12/signed-esp.img m12/rejected-esp.img)
-add_custom_target(platform_check COMMAND python "${lab}/boot.py" --platform --test DEPENDS platform_boot VERBATIM)
+add_custom_target(platform_check COMMAND python "${lab}/boot.py" --platform --test WORKING_DIRECTORY "${PROJECT_BINARY_DIR}" DEPENDS platform_boot VERBATIM)
 
 file(MAKE_DIRECTORY "${PROJECT_BINARY_DIR}/m13")
 add_custom_target(menu_boot
@@ -204,6 +209,7 @@ add_custom_target(menu_boot
 add_custom_target(menu_check
  COMMAND python "${PROJECT_SOURCE_DIR}/firmware/menu.py" --test 2
  COMMAND python "${PROJECT_SOURCE_DIR}/firmware/menu.py" --test 3
+ WORKING_DIRECTORY "${PROJECT_BINARY_DIR}"
  DEPENDS menu_boot VERBATIM)
 add_executable(xvd_audit EXCLUDE_FROM_ALL firmware/inspector.cpp "${PROJECT_BINARY_DIR}/media.obj")
 target_compile_definitions(xvd_audit PRIVATE BATCH)
@@ -244,7 +250,7 @@ foreach(stage system installer)
   VERBATIM)
 endforeach()
 add_custom_target(ssd_boot DEPENDS m15/installer/esp.img)
-add_custom_target(ssd_check COMMAND python "${lab}/ssd.py" --test DEPENDS ssd_boot VERBATIM)
+add_custom_target(ssd_check COMMAND python "${lab}/ssd.py" --test WORKING_DIRECTORY "${PROJECT_BINARY_DIR}" DEPENDS ssd_boot VERBATIM)
 
 # Isolated development signer and position-independent WHP test guest.
 set(probe_dir "${PROJECT_BINARY_DIR}/boot-lab")

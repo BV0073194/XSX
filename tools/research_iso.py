@@ -270,7 +270,7 @@ def main():
             (dest / f"{NAME}.iso.sha256").write_text(f"{checksum}  {output.name}\n", encoding="ascii")
             (dest / f"{NAME}.log").write_text(f"Rejected CD\n{negative}\nSigned CD\n{trace}", encoding="utf-8")
             (dest / f"{NAME}.ppm").write_bytes((work / "screen.ppm").read_bytes())
-            for path in dest.iterdir():
+            for path in list(dest.iterdir()):
                 path.replace(BUILD / path.name)
         print(f"Published {output}\nSHA-256 {checksum}")
 

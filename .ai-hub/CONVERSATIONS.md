@@ -251,3 +251,12 @@ No physical controller was detected. Simulated XInput readings navigated the rea
 
 ## 2026-12-20 | Workstation direct-launch imports
 Direct `python tools\workstation.py --help` failed because relative imports had no package context; the launcher's existing `-m` invocation already worked. Added a direct-script package bootstrap, regression coverage, and the focused `vm:test-workstation` task. All 14 workstation tests pass, and direct and module help invocations succeed. No VM build or Xbox code execution.
+
+## 2026-12-21 | Broken Workstation/M28 test repairs
+Fixed direct-script imports in `tools/vm_console.py` and `tools/desktop_guest.py`. Made `vm_library` dry-run validation independent of the missing `build/qemu/qemu-img.exe`, made hidden-profile saves use a unique temp file, and avoided mutating the ISO staging directory while iterating. Isolated the machine-manager tests from the real qemu-img binary and made the M28 boot-dashboard test supply its own fixture executable. All 80 tools tests and 52 M28 tests passed.
+
+## 2026-12-21 | Release build and verification
+Configured a fresh VS 2026 x64 build tree and built Release `ALL_BUILD`, plus trust_probe, xvd_audit, inspector, recovery_tool, firmware_boot, recovery_firmware, signed_boot, platform_boot and ssd_boot. Added missing `WORKING_DIRECTORY "${PROJECT_BINARY_DIR}"` entries in `CMakeLists.txt` for the init, shell, xsx-esp, recovery-esp and signed ESP custom commands so CMake emits absolute tool paths. All 35 available CTests passed; 80 tools tests and 52 M28 tests passed; WSL `tools/research_iso.py` dry-run and boot verification passed and published `build/XSX-Research-M11.iso`. Prepared `build/m22/q` and OVMF locally without source changes. Remaining full-check dependencies are external: `build/recovery.ntfs` from OSU1, and WinPE/WIM assets for `menu_boot`/`inspector_boot`. No Xbox code executed.
+
+## 2026-12-21 | Complete build and check recovery
+Fixed `m22/prepare.sh` to extract the QEMU packages into `build/m22/q` instead of a deleted temporary directory. Prepared the external WinPE/WIM assets, NTFS/WIM tools, `build/pe/sata.img`, and the verified 8 GiB `build/recovery.ntfs` from the pinned OSU1 archive. Built `menu_boot` and `inspector_boot` successfully. Reconfigured to enable all 43 CTests; `tools/check.ps1` exited 0 with all 43 CTests, 80 tools tests, 52 M28 tests, WSL firmware checks and M28 schema verification passing.

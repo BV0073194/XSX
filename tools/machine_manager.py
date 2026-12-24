@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import tempfile
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
@@ -27,10 +28,14 @@ def save_hidden(hidden, *, dry_run=False):
         raise ValueError("Invalid library settings file.")
     if not dry_run:
         path.parent.mkdir(parents=True, exist_ok=True)
-        temp = path.with_suffix(".tmp")
-        with temp.open("x", encoding="utf-8") as stream:
-            json.dump(sorted(hidden), stream)
-        temp.replace(path)
+        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False, mode="w", encoding="utf-8") as stream:
+            temp = Path(stream.name)
+            try:
+                json.dump(sorted(hidden), stream)
+                stream.close()
+                temp.replace(path)
+            finally:
+                temp.unlink(missing_ok=True)
 
 
 def apply(action, *args):

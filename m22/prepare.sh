@@ -12,8 +12,9 @@ here=$PWD
     mkdir -p "$here/edk/usr/share/OVMF"
     cp edk/usr/share/ovmf/OVMF.fd "$here/edk/usr/share/OVMF/OVMF.fd"
     for package in qemu-*.deb seabios_*.deb lib*.deb; do
-        dpkg-deb -x "$package" q
+        dpkg-deb -x "$package" "$here/q"
     done
+    cd "$here"
     python3 "$here/../../m22/tables.py"
     cp fw.bin "$here/fw.bin"
     mkdir -p "$here/../m23"

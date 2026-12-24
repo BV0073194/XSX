@@ -1,5 +1,7 @@
 """Library controls exercised in an isolated scratch directory."""
 from pathlib import Path
+import struct
+import subprocess
 import tempfile
 import tkinter as tk
 import unittest
@@ -16,12 +18,29 @@ class MachineControls(unittest.TestCase):
         library = patch.object(vm_library, "LIBRARY_ROOT", root / "Machines")
         library.start()
         self.addCleanup(library.stop)
+        tool = root / "qemu-img.exe"
+        tool.touch()
+        image_tool = patch.object(vm_library, "IMAGE_TOOL", tool)
+        image_tool.start()
+        self.addCleanup(image_tool.stop)
+        image_run = patch.object(vm_library.subprocess, "run", side_effect=self.make_disk)
+        image_run.start()
+        self.addCleanup(image_run.stop)
         self.iso = root / "boot.iso"
         self.iso.write_bytes(b"test media")
         self.window = tk.Tk()
         self.window.withdraw()
         self.app = workstation.Workstation(self.window)
         self.addCleanup(self.close)
+
+    @staticmethod
+    def make_disk(args, **kwargs):
+        disk = kwargs["cwd"] / args[-2]
+        header = bytearray(104)
+        struct.pack_into(">4sIQIIQ", header, 0, b"QFI\xfb", 3, 0, 0, 16,
+                         int(args[-1][:-1]) << 30)
+        disk.write_bytes(header)
+        return subprocess.CompletedProcess(args, 0)
 
     def close(self):
         for callback in self.window.tk.call("after", "info"):
