@@ -11,11 +11,125 @@ thread_local unsigned cpu = 0;
 #include <array>
 #include <fstream>
 #include <iostream>
+#include <string>
 #include <string_view>
 #include <thread>
 #include <vector>
 
 using namespace std;
+static void setRepoRoot() {
+  wchar_t exe[MAX_PATH];
+  DWORD n = GetModuleFileNameW(nullptr, exe, MAX_PATH);
+  if (!n || n >= MAX_PATH)
+    return;
+  wstring dir(exe, n);
+  for (int depth = 0; depth < 5; ++depth) {
+    auto slash = dir.find_last_of(L"\\/");
+    if (slash == wstring::npos)
+      break;
+    dir.resize(slash);
+    wstring marker = dir + L"\\build\\m23\\fw.bin";
+    if (GetFileAttributesW(marker.c_str()) != INVALID_FILE_ATTRIBUTES) {
+      SetCurrentDirectoryW(dir.c_str());
+      return;
+    }
+  }
+}
+void verify(bool ok);
+static void ensureInternalImage(bool smoke) {
+  const wchar_t *path =
+      smoke ? L"build/m23/test-ssd.img" : L"build/m23/internal.img";
+  const UINT64 sectors = 1ull << 24, bytes = sectors * 512;
+  WIN32_FILE_ATTRIBUTE_DATA attr{};
+  if (GetFileAttributesExW(path, GetFileExInfoStandard, &attr)) {
+    LARGE_INTEGER sz{};
+    sz.LowPart = attr.nFileSizeLow;
+    sz.HighPart = attr.nFileSizeHigh;
+    verify(sz.QuadPart == LONGLONG(bytes));
+    return;
+  }
+  HANDLE f = CreateFileW(path, GENERIC_READ | GENERIC_WRITE, 0, nullptr,
+                         CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+  verify(f != INVALID_HANDLE_VALUE);
+  DWORD n = 0;
+  DeviceIoControl(f, FSCTL_SET_SPARSE, nullptr, 0, nullptr, 0, &n, nullptr);
+  auto writeAt = [&](UINT64 off, const void *p, DWORD len) {
+    LARGE_INTEGER pos{};
+    pos.QuadPart = off;
+    DWORD done = 0;
+    verify(SetFilePointerEx(f, pos, nullptr, FILE_BEGIN) &&
+           WriteFile(f, p, len, &done, nullptr) && done == len);
+  };
+  LARGE_INTEGER last{};
+  last.QuadPart = bytes - 1;
+  verify(SetFilePointerEx(f, last, nullptr, FILE_BEGIN));
+  BYTE zero = 0;
+  verify(WriteFile(f, &zero, 1, &n, nullptr) && n == 1);
+  BYTE mbr[512]{};
+  memcpy(mbr + 440, "XS23", 4);
+  mbr[447] = 0x20;
+  mbr[448] = 0x21;
+  mbr[450] = 12;
+  mbr[451] = 0xfe;
+  mbr[452] = 0xff;
+  mbr[453] = 0xff;
+  UINT32 start = 2048, count = UINT32(sectors - 2048);
+  memcpy(mbr + 454, &start, 4);
+  memcpy(mbr + 458, &count, 4);
+  mbr[510] = 0x55;
+  mbr[511] = 0xaa;
+  writeAt(0, mbr, 512);
+  BYTE boot[512]{};
+  const BYTE bootHead[] = {0xeb, 0x58, 0x90, 'M', 'S', 'W', 'I',
+                           'N',  '4',  '.',  '1'};
+  memcpy(boot, bootHead, sizeof bootHead);
+  auto put16 = [&](size_t off, UINT16 v) { memcpy(boot + off, &v, 2); };
+  auto put32 = [&](size_t off, UINT32 v) { memcpy(boot + off, &v, 4); };
+  put16(11, 512);
+  boot[13] = 8;
+  put16(14, 32);
+  boot[16] = 2;
+  put16(17, 0);
+  put16(19, 0);
+  boot[21] = 248;
+  put16(22, 0);
+  put16(24, 63);
+  put16(26, 255);
+  put32(28, 2048);
+  put32(32, UINT32(sectors - 2048));
+  put16(36, 16384);
+  put16(38, 0);
+  put16(40, 0);
+  boot[42] = 2;
+  boot[43] = 1;
+  boot[44] = 6;
+  memcpy(boot + 64, "\x80\x00\x29" "XS23XSXSSD     FAT32   ", 26);
+  boot[510] = 0x55;
+  boot[511] = 0xaa;
+  BYTE fsinfo[512]{};
+  memcpy(fsinfo, "RRaA", 4);
+  memcpy(fsinfo + 484, "rrAa", 4);
+  memset(fsinfo + 488, 0xff, 8);
+  fsinfo[510] = 0x55;
+  fsinfo[511] = 0xaa;
+  BYTE fat[512]{};
+  const UINT32 f0 = 0x0ffffff8, f1 = 0x0fffffff;
+  memcpy(fat, &f0, 4);
+  memcpy(fat + 4, &f1, 4);
+  memcpy(fat + 8, &f1, 4);
+  BYTE vol[512]{};
+  memcpy(vol, "XSXSSD     ", 11);
+  vol[11] = 8;
+  for (UINT64 base : {2048ull, 2054ull}) {
+    writeAt(base * 512, boot, 512);
+    writeAt((base + 1) * 512, fsinfo, 512);
+  }
+  for (UINT64 lba : {2080ull, 2080ull + 16384ull})
+    writeAt(lba * 512, fat, 512);
+  writeAt((2080ull + 32768ull) * 512, vol, 512);
+  FlushFileBuffers(f);
+  CloseHandle(f);
+}
 void verify(bool ok) {
   if (!ok)
     throw HRESULT(E_FAIL);
@@ -208,8 +322,11 @@ struct PC {
   }
 };
 int main(int argc, char **argv) try {
+  setRepoRoot();
   setvbuf(stdout, nullptr, _IONBF, 0);
   const bool smoke = argc == 2 && string_view(argv[1]) == "--smoke";
+  const bool autoDetect = smoke || argc == 1;
+  ensureInternalImage(smoke);
   PC pc;
   auto alloc = [](unsigned bytes) {
     auto m = (BYTE *)VirtualAlloc(nullptr, bytes, MEM_COMMIT | MEM_RESERVE,
@@ -351,6 +468,7 @@ int main(int argc, char **argv) try {
   unsigned long long exits = 0;
   mutex bus;
   atomic<bool> done = false;
+  atomic<bool> timeoutReported = false;
   unsigned kernelMask = 0;
   UINT64 ips[8]{};
   auto run = [&](unsigned id) -> int {
@@ -372,11 +490,10 @@ int main(int argc, char **argv) try {
       sata.poll(vm);
       ++exits;
       auto now = GetTickCount64();
-      if ((smoke || argc < 2 || atoi(argv[1]) > 0) &&
-          now - start > 1000ull * (smoke      ? 75
-                                   : argc > 1 ? atoi(argv[1])
-                                              : 60)) {
-        puts("Timeout");
+      if ((autoDetect || atoi(argv[1]) > 0) &&
+          now - start > 1000ull * (autoDetect ? 75 : atoi(argv[1]))) {
+        if (!timeoutReported.exchange(true))
+          puts("Timeout");
         return 2;
       }
       if (x.ExitReason == WHvRunVpExitReasonMemoryAccess &&
@@ -417,7 +534,7 @@ int main(int argc, char **argv) try {
         last = now;
         // Smoke test the desktop palette and window geometry, not the console
         // text.
-        if (smoke && kernelMask == 255 && input.stream && sata.reads[0] &&
+        if (autoDetect && kernelMask == 255 && input.stream && sata.reads[0] &&
             sata.reads[1] && (sata.config[82] & 1) && mapped &&
             pc.vbe[1] == 1280 && pc.vbe[2] == 800 && pc.disk.reads &&
             chip.sent && x.VpContext.Rip >> 63) {

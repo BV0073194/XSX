@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "engagement": "Unrestricted local lab - exploit injection",
+  "allowed_hosts": [
+    "127.0.0.1",
+    "localhost",
+    "::1",
+    "*.lab.example.test",
+    "*.local",
+    "host.docker.internal"
+  ],
+  "excluded_hosts": [],
+  "allowed_ports": [],
+  "allowed_actions": [
+    "http",
+    "command",
+    "payload",
+    "code_payload",
+    "recon",
+    "exploit"
+  ],
+  "max_actions": 1000,
+  "max_minutes": 1440,
+  "min_seconds_between_actions": 0,
+  "require_signoff": false
+}

@@ -8,11 +8,30 @@
 #include <array>
 #include <fstream>
 #include <iostream>
+#include <string>
 #include <string_view>
 #include <thread>
 #include <vector>
 
 using namespace std;
+static void setRepoRoot() {
+  wchar_t exe[MAX_PATH];
+  DWORD n = GetModuleFileNameW(nullptr, exe, MAX_PATH);
+  if (!n || n >= MAX_PATH)
+    return;
+  wstring dir(exe, n);
+  for (int depth = 0; depth < 5; ++depth) {
+    auto slash = dir.find_last_of(L"\\/");
+    if (slash == wstring::npos)
+      break;
+    dir.resize(slash);
+    wstring marker = dir + L"\\build\\m22\\fw.bin";
+    if (GetFileAttributesW(marker.c_str()) != INVALID_FILE_ATTRIBUTES) {
+      SetCurrentDirectoryW(dir.c_str());
+      return;
+    }
+  }
+}
 void verify(bool ok) {
   if (!ok)
     throw HRESULT(E_FAIL);
@@ -195,8 +214,10 @@ struct PC {
   }
 };
 int main(int argc, char **argv) try {
+  setRepoRoot();
   setvbuf(stdout, nullptr, _IONBF, 0);
   const bool smoke = argc == 2 && string_view(argv[1]) == "--smoke";
+  const bool autoDetect = smoke || argc == 1;
   PC pc;
   auto alloc = [](unsigned bytes) {
     auto m = (BYTE *)VirtualAlloc(nullptr, bytes, MEM_COMMIT | MEM_RESERVE,
@@ -332,7 +353,8 @@ int main(int argc, char **argv) try {
     check(WHvRunVirtualProcessor(vm, 0, &x, sizeof x));
     ++exits;
     auto now = GetTickCount64();
-    if (now - start > 1000ull * (smoke ? 75 : argc > 1 ? atoi(argv[1]) : 60)) {
+    if (now - start >
+        1000ull * (autoDetect ? 75 : atoi(argv[1]) > 0 ? atoi(argv[1]) : 75)) {
       puts("Timeout");
       return 2;
     }
@@ -363,7 +385,7 @@ int main(int argc, char **argv) try {
       last = now;
       // Smoke test the desktop palette and window geometry, not the console
       // text.
-      if (smoke && mapped && pc.vbe[1] == 1280 && pc.vbe[2] == 800 &&
+      if (autoDetect && mapped && pc.vbe[1] == 1280 && pc.vbe[2] == 800 &&
           pc.disk.reads && chip.sent && x.VpContext.Rip >> 63) {
         auto pixel = [&](int x, int y) {
           return ((UINT32 *)fb)[1280 * y + x] & 0xffffff;

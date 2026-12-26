@@ -1,0 +1,41 @@
+{
+  "schema_version": "6.0",
+  "status": "rebuilt-starter",
+  "fork_file": "xbox_ai_research/xbox_research_master_v3.1.xml",
+  "original_nav_pages_target": 215,
+  "reconstruction_note": "Updated to index xbox_ai_research/xbox_research_master_v3.1.xml for Astra-Local C++20 v6.0 builds.",
+  "layers": [
+    {
+      "id": "L1",
+      "name": "Silicon and Boards"
+    },
+    {
+      "id": "L2",
+      "name": "Boot and Firmware"
+    },
+    {
+      "id": "L3",
+      "name": "Storage and Containers"
+    },
+    {
+      "id": "L4",
+      "name": "Hypervisor and OS"
+    },
+    {
+      "id": "L5",
+      "name": "Tooling and Interfacing"
+    },
+    {
+      "id": "L6",
+      "name": "Emulation and Recompilation"
+    },
+    {
+      "id": "L7",
+      "name": "Reconciliation Queue"
+    }
+  ],
+  "indexed_files": [
+    "xbox_ai_research/xbox_research_master_v3.1.xml",
+    "kb/xbox_hresult_catalog.xml"
+  ]
+}

@@ -1,6 +1,6 @@
-﻿# Tier 1 Diagnostic Snapshot
+# Tier 1 Diagnostic Snapshot
 
-- Timestamp: 2026-12-20T02:26:19.0288831-08:00
+- Timestamp: 2026-12-23T18:42:32.3457606-08:00
 - Repository: C:\Users\legos\Documents\XSX
 - Working tree clean: False
 - Collateral SHA: aaedf1cf5fbb4ce441e7790ecd1f5b0104b0a92d
@@ -10,30 +10,219 @@
 - check.ps1 syntax valid: True
 - Unquoted Python set detected: False
 - run.exe present in root: False
-- run.exe present in out: False
+- run.exe present in out: True
 - Execution tests: Not performed
 
 ## Findings
 - Working tree contains changes.
  M .ai-hub/CONVERSATIONS.md
-M  .gitignore
- M .vscode/tasks.json
- M disk.hpp
- M docs/platform/repo-context.md
-D  keys/private.pem
- D keys/public.pem
- M tools/check-m28-snippet.ps1
+ M .github/copilot-instructions.md
+ M .github/instructions/payload.instructions.md
+ M .gitignore
+ M .gitmodules
+ M .vscode/settings.json
+ M ASSUMPTIONS.md
+ M CMakeLists.txt
+ M Cargo.lock
+ M Cargo.toml
+ M GUEST-LICENSE.txt
+ M Microsoft-approved/.gitignore
+ M Microsoft-approved/ISO-plan.md
+ M README.md
+ M accelerated.hpp
+ M acpi.hpp
+ M asyncdisk.hpp
+ M boot-menu.cmd
+ M boot.hpp
+ M boot_auth.hpp
+ M cmos.hpp
+ M compute.hlsl.inc
+ M dashboard_console.hpp
+ M docs/platform/ledger.md
+ M docs/platform/seriesx-systemos-bootstrap.md
+ M embed.cmake
+ M firmware-boot.cmd
+ M firmware/compare_inspector.py
+ M firmware/efi.hpp
+ M firmware/fat.rs
+ M firmware/inspector.cpp
+ M firmware/inspector_ui.hpp
+ M firmware/main.cpp
+ M firmware/menu.py
+ M firmware/partition.py
+ M firmware/pe_boot.py
+ M firmware/prepare-menu.ps1
+ M firmware/prepare-winpe.ps1
+ M firmware/runner.rs
+ M firmware/signed/Cargo.lock
+ M firmware/signed/Cargo.toml
+ M firmware/signed/boot.py
+ M firmware/signed/boot_display.py
+ M firmware/signed/boot_services.hpp
+ M firmware/signed/boot_services_test.cpp
+ M firmware/signed/kernel.cpp
+ M firmware/signed/layout.py
+ M firmware/signed/loader.cpp
+ M firmware/signed/platform.hpp
+ M firmware/signed/probe.s
+ M firmware/signed/src/lib.rs
+ M firmware/signed/ssd.py
+ M firmware/windows/prepare.py
+ M firmware/windows/windows_vm.py
+ M firmware/winpe.py
+ M frame.hpp
+ M gpu_client.cpp
+ M image.rs
+ M init.cpp
+ M kernel.cpp
+ M kernel_loader.hpp
+ M keyprov/Cargo.toml
+ M keyprov/src/lib.rs
+ M launch-xsx.ps1
+ M limits.hpp
+ M linux-graphics.cmd
+ M linux-shell.cmd
+ M linuxvm.hpp
+ M logs/blocker_writeup.md
+ M logs/powershell-fixes.patch
+ M m17/image_auth.hpp
+ M m17/lab.def
+ M m17/monitor.py
+ M m17/pe_loader.hpp
+ M m17/virtual_disk.hpp
+ M m18/monitor.py
+ M m19/device.hpp
+ M m19/monitor.py
+ M m20/package.hpp
+ M m20/stage.ld
+ M m21/abi.hpp
+ M m21/check_recovery.cmake
+ M m21/launch.hpp
+ M m21/monitor.py
+ M m21/package.hpp
+ M m22/monitor.py
+ M m22/prepare.sh
+ M m22/tables.py
+ M m22/whp.cpp
+ M m23/ahci.hpp
+ M m23/input.hpp
+ M m23/monitor.py
+ M m23/ssd.py
+ M m23/whp.cpp
+ M m24/readiness.py
+ M m25/header.py
+ M m26/diagnostics.py
+ M m26/verifier.hpp
+ M m27/auth_receipt.hpp
+ M m27/boot_policy.hpp
+ M m27/diagnostics.hpp
+ M m27/handoff.hpp
+ M m27/media_probe.hpp
+ M m27/media_session.hpp
+ M m27/monitor.py
+ M m27/status.hpp
+ M m27/telemetry.hpp
+ M m27/trust_provider.hpp
+ M m28/boot_inventory.py
+ M m28/monitor.py
+ M m28/ntfs.hpp
+ M m28/odk.hpp
+ M m28/platform.md
+ M m28/platform_report.py
+ M m28/schema.md
+ M m28/signature_audit.py
+ M m28/status.hpp
+ M m28/system_vbi.py
+ M m28/systemos-inquiry.md
+ M m28/test_boot_inventory.py
+ M m28/test_monitor.py
+ M m28/test_platform_report.py
+ M m28/test_signature_audit.py
+ M m28/test_signature_viewer.py
+ M m28/test_system_vbi.py
+ M m28/test_vbi.py
+ M m28/vbi.py
+ M make-xsx-kit.ps1
+ M media.rs
+ M net.hpp
+ M notrack_coder.json
+ M platform-boot.cmd
+ M platform_services.hpp
+ M plugins/xbox/.codex-plugin/plugin.json
+ M plugins/xbox/skills/xbox/SKILL.md
+ M publish.cmake
+ M recovery-inspector.cmd
+ M recovery.ld
+ M recovery.rs
+ M recovery_guest.cpp
+ M recovery_layout.hpp
+ M recovery_stage.hpp
+ M run-m17.cmd
+ M run-m18.cmd
+ M run-m19.cmd
+ M run-m20.cmd
+ M run-m21.cmd
+ M run-m22.cmd
+ M run-m23.cmd
+ M run-m24.cmd
+ M run-m25.cmd
+ M run-m26.cmd
+ M run-m27.cmd
+ M run-xbox-boot.cmd
+ M scanout.hpp
+ M shell_init.cpp
+ M signed-boot.cmd
+ M smplinux.hpp
+ M src/payload/payload_entry.c
+ M ssd-boot.cmd
+ M ssd-install.cmd
+ M tools/check-uefi-wsl.py
  M tools/check.ps1
- M virtio.hpp
-?? .gitattributes
-?? diagnose.bat
-?? disk_image.hpp
-?? logs/blocker_writeup.md
-?? logs/powershell-fixes.patch
-?? tools/check_home.py
-?? tools/fix_and_stage.ps1
-?? tools/test_check_home.py
-?? tools/vm_console.py
-?? tools/vm_guest.py
-?? tools/workstation.py
-- run.exe not found.
+ M tools/check_home.py
+ M tools/desktop_guest.py
+ M tools/extract-updater.ps1
+ M tools/gamepad.py
+ M tools/home_view.py
+ M tools/machine_manager.py
+ M tools/recover.py
+ M tools/recovery_panel.py
+ M tools/research_iso.py
+ M tools/research_uefi.cpp
+ M tools/resource_profile.py
+ M tools/resource_profile.rs
+ M tools/sx.py
+ M tools/test_check_home.py
+ M tools/test_desktop_guest.py
+ M tools/test_gamepad.py
+ M tools/test_machine_manager.py
+ M tools/test_recovery_panel.py
+ M tools/test_research_iso.py
+ M tools/test_vm_guest.py
+ M tools/test_vm_library.py
+ M tools/test_workspace_tabs.py
+ M tools/test_workstation.py
+ M tools/vm_console.py
+ M tools/vm_guest.py
+ M tools/vm_library.py
+ M tools/workspace_views.py
+ M tools/workstation.py
+ M tools/workstation_release.py
+ M trust_probe.cpp
+ M ubuntu-boot.cmd
+ M watchdog.hpp
+ M windows-boot.cmd
+ M winpe-boot.cmd
+ M xbox-recovery.cmd
+ M xsx_gpu.h
+ M xvd_signature.hpp
+ M xvd_signature_test.cpp
+?? .ai-hub/audit.lock
+?? .ai-hub/engagement-ledger.json
+?? .ai-hub/engagement.lock
+?? .ai-hub/scope.json
+?? AI-Research/
+?? collat_payload_upstream.vcxproj
+?? image.exe
+?? image.pdb
+?? src/payload/stage2.c
+?? stage2.obj

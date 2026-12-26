@@ -101,9 +101,10 @@
       "dependsOn": "vm:build-storage",
       "problemMatcher": []
     },
+    { "label": "sx:build-run", "type": "shell", "command": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/build-run.ps1" },
     { "label": "sx:stage",   "type": "shell", "command": "python tools/sx.py stage ${input:route} --dry-run" },
     { "label": "sx:serve",   "type": "shell", "command": "python tools/sx.py serve", "isBackground": true },
-    { "label": "sx:run",     "type": "shell", "command": "ncat -lvnp 7070" },
+    { "label": "sx:run",     "type": "shell", "command": "python tools/sx.py run", "isBackground": true },
     { "label": "sx:collect", "type": "shell", "command": "python tools/sx.py collect" },
     { "label": "sx:recover", "type": "shell", "command": "python tools/recover.py" }
   ],

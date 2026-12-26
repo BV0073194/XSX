@@ -1,0 +1,874 @@
+<?xml version='1.0' encoding='utf-8'?>
+<knowledgeMap version="3.0-merged" subject="Xbox One and Xbox Series research" date="2026-12-18" edition="merged-cumulative-reference">
+  <source url="https://xboxoneresearch.github.io/wiki/" />
+  <scope>Merged consolidation of attached files xbox_research_knowledge_map_v1.8.xml, v2.1.xml, v2.2.xml, v2.5.xml, truncated v2.6.xml, and v3.0_2.xml. Not an independent crawl, live console test, or exploit playbook.</scope>
+  <mergedFrom>
+    <file name="xbox_research_knowledge_map_v1.8.xml" status="complete" />
+    <file name="xbox_research_knowledge_map_v2.1.xml" status="complete" />
+    <file name="xbox_research_knowledge_map_v2.2.xml" status="complete" />
+    <file name="xbox_research_knowledge_map_v2.5.xml" status="complete" />
+    <file name="xbox_research_knowledge_map_v2.6.xml" status="truncated-in-input" />
+    <file name="xbox_research_knowledge_map_v3.0_2.xml" status="complete" />
+  </mergedFrom>
+  <priorVersion filename="xbox_research_knowledge_map_v2.6.xml" version="2.6" sha256="c5e6b17fac9cb4b32bc9dfdf82899149e76528ec7bdc36d2e1023085f50e2767" status="unchanged" />
+  <changePolicy>Earlier topic, article inventory, and detailed technical batches preserved; v3.0 append-only batches (2.7–3.0, externalResearchBatch 2.8), navigationCoverage, and completionSummary merged. Sensitive operations remain summarized rather than actionable.</changePolicy>
+  <aiInstructions>Use as a research index and conceptual context. Distinguish article review from navigation-only coverage, prior reported review from current verification, and retail consoles from licensed development hardware. Verify version and product applicability independently.</aiInstructions>
+  <category id="security" previouslyReportedEntryCount="19">
+    <topic id="security-design" name="General security design" status="conceptual-summary">
+      <reference url="https://xboxoneresearch.github.io/wiki/security/general-security-design/" verification="previously-reported-not-revalidated" />
+      <summary>Platform trust, isolation, code integrity and certificates.</summary>
+    </topic>
+    <topic id="psp" name="AMD Security Processor" status="conceptual-summary">
+      <reference url="https://xboxoneresearch.github.io/wiki/security/security-processor/" verification="previously-reported-not-revalidated" />
+      <summary>Dedicated security processing and hardware-backed trust.</summary>
+    </topic>
+    <topic id="exploits" name="Documented vulnerabilities" status="indexed-or-conceptual">
+      <summary>Historical security research and privilege boundaries; individual findings not analyzed.</summary>
+    </topic>
+  </category>
+  <category id="boot" previouslyReportedEntryCount="7">
+    <topic id="bootchain" name="Bootchain" status="conceptual-summary">
+      <reference url="https://xboxoneresearch.github.io/wiki/boot/bootloaders/" verification="previously-reported-not-revalidated" />
+      <summary>Multiple processing environments participate in startup.</summary>
+    </topic>
+    <topic id="smc" name="System management controller" status="conceptual-summary">
+      <reference url="https://xboxoneresearch.github.io/wiki/boot/smc/" verification="previously-reported-not-revalidated" />
+      <summary>Power and hardware management.</summary>
+    </topic>
+    <topic id="spbl" name="Security processor bootloader" status="indexed-or-conceptual">
+      <summary>Security processor initialization.</summary>
+    </topic>
+    <topic id="2bl" name="Second-stage bootloader" status="indexed-or-conceptual">
+      <summary>Main processor and system initialization.</summary>
+    </topic>
+    <topic id="scp" name="Security cryptographic processor" status="indexed-or-conceptual">
+      <summary>Cryptographic processing; exact responsibilities require verification (superseded in batch 2026-12-18-01 by Streaming Crypto Processor).</summary>
+    </topic>
+    <topic id="sbfs" name="Southbridge filesystem" status="conceptual-summary">
+      <reference url="https://xboxoneresearch.github.io/wiki/boot/southbridge-file-system/" verification="previously-reported-not-revalidated" />
+      <summary>Boot-related storage format.</summary>
+    </topic>
+    <topic id="xbfs" name="Xbox boot filesystem" status="conceptual-summary">
+      <reference url="https://xboxoneresearch.github.io/wiki/boot/xbox-boot-file-system/" verification="previously-reported-not-revalidated" />
+      <summary>Boot-related filesystem.</summary>
+    </topic>
+    <topic id="vbi" name="Virtual boot image" status="conceptual-summary">
+      <reference url="https://xboxoneresearch.github.io/wiki/boot/vbi/" verification="previously-reported-not-revalidated" />
+      <summary>Operating system bootstrap image.</summary>
+    </topic>
+  </category>
+  <category id="console-models" previouslyReportedEntryCount="4">
+    <topic id="models" name="Console families" status="indexed-or-conceptual">
+      <summary>Original Xbox One, One S, One X, Series S and Series X; retail and development variants. Storage and boot implementations differ.</summary>
+    </topic>
+  </category>
+  <category id="hardware" previouslyReportedEntryCount="12">
+    <topic id="cpu" name="Processor" status="conceptual-summary">
+      <reference url="https://xboxoneresearch.github.io/wiki/hardware/cpu/" verification="previously-reported-not-revalidated" />
+      <summary>AMD SoC and processor architecture.</summary>
+    </topic>
+    <topic id="southbridge" name="Southbridge" status="indexed-or-conceptual">
+      <summary>Peripheral and platform controller research.</summary>
+    </topic>
+    <topic id="emmc" name="eMMC" status="indexed-or-conceptual">
+      <summary>Embedded storage research.</summary>
+    </topic>
+    <topic id="ssd" name="SSD" status="indexed-or-conceptual">
+      <summary>Series-family primary storage.</summary>
+    </topic>
+    <topic id="debug" name="Hardware debugging" status="indexed-or-conceptual">
+      <summary>POST and hardware diagnostics.</summary>
+    </topic>
+    <topic id="network" name="Networking" status="indexed-or-conceptual">
+      <summary>Network hardware.</summary>
+    </topic>
+    <topic id="optical" name="Optical drives" status="indexed-or-conceptual">
+      <summary>Disc drive hardware.</summary>
+    </topic>
+  </category>
+  <category id="operating-system" previouslyReportedEntryCount="15">
+    <topic id="xos" name="Xbox OS" status="conceptual-summary">
+      <reference url="https://xboxoneresearch.github.io/wiki/operating-system/xbox-operating-system/" verification="previously-reported-not-revalidated" />
+      <summary>Virtualized operating environments.</summary>
+    </topic>
+    <topic id="hypervisor" name="Hypervisor" status="indexed-or-conceptual">
+      <summary>Virtual machine isolation.</summary>
+    </topic>
+    <topic id="host" name="HostOS" status="indexed-or-conceptual">
+      <summary>Management of operating environments.</summary>
+    </topic>
+    <topic id="system" name="SystemOS" status="indexed-or-conceptual">
+      <summary>Dashboard and system applications.</summary>
+    </topic>
+    <topic id="title" name="TitleOS" status="indexed-or-conceptual">
+      <summary>Dedicated game execution environment.</summary>
+    </topic>
+    <topic id="era" name="EraOS / GameCore" status="conceptual-summary">
+      <reference url="https://xboxoneresearch.github.io/wiki/operating-system/era-gamecore/" verification="previously-reported-not-revalidated" />
+      <summary>Game execution environments and platform generations.</summary>
+    </topic>
+    <topic id="partitions" name="Hard drive layout" status="conceptual-summary">
+      <reference url="https://xboxoneresearch.github.io/wiki/operating-system/harddrive-partitioning/" verification="previously-reported-not-revalidated" />
+      <summary>Storage partitioning.</summary>
+    </topic>
+    <topic id="xvd" name="Xbox Virtual Drive" status="conceptual-summary">
+      <reference url="https://xboxoneresearch.github.io/wiki/operating-system/xbox-virtual-drive/" verification="previously-reported-not-revalidated" />
+      <summary>Virtual disk and container format.</summary>
+    </topic>
+    <topic id="firmware" name="Firmware" status="indexed-or-conceptual">
+      <summary>Platform firmware and updates.</summary>
+    </topic>
+    <topic id="registry" name="Registry" status="indexed-or-conceptual">
+      <summary>System configuration.</summary>
+    </topic>
+  </category>
+  <category id="software" previouslyReportedEntryCount="3">
+    <topic id="binaries" name="Internal software" status="indexed-or-conceptual">
+      <summary>Executables, libraries and services; individual entries pending.</summary>
+    </topic>
+  </category>
+  <category id="games" previouslyReportedEntryCount="4">
+    <topic id="games" name="Games" status="indexed-or-conceptual">
+      <summary>Launching, disc formats, emulation and saves.</summary>
+    </topic>
+  </category>
+  <category id="xbox-live" previouslyReportedEntryCount="6">
+    <topic id="live" name="Xbox Live" status="indexed-or-conceptual">
+      <summary>Authentication, tokens, update infrastructure and services.</summary>
+    </topic>
+  </category>
+  <category id="file-formats" previouslyReportedEntryCount="4">
+    <topic id="Update.cfg" name="Update.cfg" status="indexed-or-conceptual">
+      <summary>Format indexed; binary layout not verified.</summary>
+    </topic>
+    <topic id="Clip.idx" name="Clip.idx" status="indexed-or-conceptual">
+      <summary>Format indexed; binary layout not verified.</summary>
+    </topic>
+    <topic id="XVI" name="XVI" status="indexed-or-conceptual">
+      <summary>Format indexed; binary layout not verified.</summary>
+    </topic>
+    <topic id="XCT" name="XCT" status="indexed-or-conceptual">
+      <summary>Format indexed; binary layout not verified.</summary>
+    </topic>
+  </category>
+  <category id="development" previouslyReportedEntryCount="7">
+    <topic id="sdk" name="SDK tools" status="indexed-or-conceptual">
+      <summary>Development and deployment.</summary>
+    </topic>
+    <topic id="uwp" name="UWP" status="indexed-or-conceptual">
+      <summary>Application development.</summary>
+    </topic>
+    <topic id="etw" name="ETW" status="indexed-or-conceptual">
+      <summary>Event tracing and diagnostics.</summary>
+    </topic>
+  </category>
+  <category id="device-portal-intro" previouslyReportedEntryCount="3">
+    <topic id="portal" name="Device Portal" status="conceptual-summary">
+      <reference url="https://xboxoneresearch.github.io/wiki/development/device-portal/" verification="previously-reported-not-revalidated" />
+      <summary>HTTP-based console management, deployment and diagnostics.</summary>
+    </topic>
+  </category>
+  <category id="device-portal-standard" previouslyReportedEntryCount="63">
+    <topic id="standard-api" name="Standard Device Portal APIs" status="indexed-or-conceptual">
+      <summary>Package management, diagnostics, performance and console management; individual endpoints pending.</summary>
+    </topic>
+  </category>
+  <category id="device-portal-core" previouslyReportedEntryCount="3">
+    <topic id="core-api" name="Core Device Portal APIs" status="indexed-or-conceptual">
+      <summary>Individual endpoints pending.</summary>
+    </topic>
+  </category>
+  <category id="device-portal-extended" previouslyReportedEntryCount="39">
+    <topic id="extended-api" name="Extended Device Portal APIs" status="indexed-or-conceptual">
+      <summary>Individual endpoints pending.</summary>
+    </topic>
+  </category>
+  <category id="winrt" previouslyReportedEntryCount="1">
+    <topic id="winrt" name="Xbox WinRT" status="indexed-or-conceptual">
+      <summary>Xbox-specific Windows Runtime interfaces.</summary>
+    </topic>
+  </category>
+  <category id="xtf" previouslyReportedEntryCount="10">
+    <topic id="xtf" name="XTF" status="indexed-or-conceptual">
+      <summary>Native development interfaces for applications, console control, debugging, files, input and remote execution.</summary>
+    </topic>
+  </category>
+  <category id="xvio" previouslyReportedEntryCount="11">
+    <topic id="xvio" name="XVIO" status="conceptual-summary">
+      <reference url="https://xboxoneresearch.github.io/wiki/development/xvio/xvio-overview/" verification="previously-reported-not-revalidated" />
+      <summary>Virtual I/O and interpartition communication.</summary>
+    </topic>
+    <topic id="rings" name="Ring buffers" status="indexed-or-conceptual">
+      <summary>Messaging and ring-buffer operations; layouts and signatures pending.</summary>
+    </topic>
+  </category>
+  <category id="miscellaneous">
+    <topic id="faq" name="FAQ" status="conceptual-summary">
+      <reference url="https://xboxoneresearch.github.io/wiki/faq/" verification="previously-reported-not-revalidated" />
+      <summary>Research context and documentation limitations.</summary>
+    </topic>
+    <topic id="references" name="External resources" status="indexed-or-conceptual">
+      <summary>GitHub repository, issue tracker, blog, community, papers and presentations; recursive review pending.</summary>
+    </topic>
+  </category>
+  <relationships status="simplified-conceptual-not-exact-boot-sequence">
+    <relationship source="smc" target="bootchain" type="supports" />
+    <relationship source="psp" target="bootchain" type="establishes-trust" />
+    <relationship source="bootchain" target="hypervisor" type="precedes" />
+    <relationship source="hypervisor" target="host" type="isolates" />
+    <relationship source="hypervisor" target="system" type="isolates" />
+    <relationship source="hypervisor" target="title" type="isolates" />
+    <relationship source="host" target="system" type="manages" />
+    <relationship source="host" target="title" type="manages" />
+    <relationship source="title" target="era" type="execution-environment" />
+    <relationship source="host" target="vbi" type="loads" />
+    <relationship source="host" target="xvd" type="manages" />
+    <relationship source="xvio" target="rings" type="uses" />
+    <relationship source="portal" target="uwp" type="supports-deployment" />
+  </relationships>
+  <maintenancePolicy>Preserve prior entries; append source-backed batches with URLs and coverage status; record corrections explicitly. Do not treat indexed or partially retrieved content as fully read.</maintenancePolicy>
+  <!-- Detailed technical batches (2026-12-18-01 through 2.6) preserved from prior merged maps -->
+  <researchBatch id="2026-12-18-01" status="partial" date="2026-12-18" provenance="prior-version-reported">
+    <article url="https://xboxoneresearch.github.io/wiki/console-models/console-revisions/" sourceLines="274-353" title="Console revisions" status="text-reviewed" verification="community-wiki-not-independently-tested">
+      <revision id="0x10" codename="Durango" model="Xbox One" />
+      <revision id="0x20" codename="Silverton Zorro" model="Xbox One" />
+      <revision id="0x21" codename="Silverton Manda" model="Xbox One" />
+      <revision id="0x30" codename="Carmel Base" model="Xbox One" />
+      <revision id="0x31" codename="Carmel 4K" model="unknown" />
+      <revision id="0x40" codename="Edmonton" model="Xbox One S" />
+      <revision id="0x48" codename="Keystone" model="unknown" />
+      <revision id="0x50" codename="Scorpio" model="Xbox One X" />
+      <revision id="0x58" codename="Chuckwalla" model="Xbox One X DevKit" />
+      <revision id="0x60" codename="Lockhart" model="Xbox Series S" />
+      <revision id="0x64" codename="Anaconda" model="Xbox Series X" />
+      <revision id="0x68" codename="Dante" model="Xbox Series X DevKit" />
+      <revision id="0x70" codename="Edinburgh" model="unknown" />
+      <revisionDetection cpuidLeaf="0x4000000D" register="ECX" mask="0xFFFF" />
+      <board soldermask="X877750-003" revision="Greybull Fab M" soc="Kryptos / Panther" southbridge="Kraken / Orion" />
+      <board soldermask="X902472-006" revision="Carmel Fab F" soc="Kryptos / Panther" southbridge="Kraken / Orion" />
+      <board soldermask="X887997-001" revision="Silverton Fab M" soc="Kryptos / Panther" southbridge="Kraken / Orion" />
+      <board soldermask="X887998-001" revision="Silverton Fab M" soc="Kryptos / Panther" southbridge="Kraken / Orion" />
+      <board soldermask="M1087066-001" revision="Kief Fab A" soc="unknown" southbridge="unknown" />
+      <board soldermask="X947889-001" revision="Kingston Fab G" soc="Arlene" southbridge="Kraken / Orion" />
+      <board soldermask="M1037358-002" revision="Cactus Fab G" soc="Anubis" southbridge="Kraken / Orion" />
+      <board soldermask="M1111890-001" revision="Stockton Fab B" soc="Sparkman" southbridge="Santo" />
+      <board soldermask="M1127054-001" revision="Toledo debug SB Fab E" soc="not applicable" southbridge="Santo" />
+      <board soldermask="M1126891-002" revision="Toledo retail SB Fab E" soc="not applicable" southbridge="Santo" />
+      <board soldermask="M1128162-002" revision="Toledo retail SB no RF Fab E" soc="not applicable" southbridge="Santo" />
+      <board soldermask="M1090324-006" revision="Toledo debug SoC Fab E" soc="Arden" southbridge="not applicable" />
+      <board soldermask="M1125041-002" revision="Toledo debug SoC Fab E" soc="Arden" southbridge="not applicable" />
+      <board soldermask="M1128163-001" revision="Toledo retail SoC Fab E" soc="Arden" southbridge="not applicable" />
+      <board soldermask="M1128164-001" revision="Toledo retail SoC no RF Fab E" soc="Arden" southbridge="not applicable" />
+      <finding>Board identifiers do not necessarily establish a matching software revision ID. Series X uses separate SoC and southbridge boards.</finding>
+    </article>
+    <article url="https://xboxoneresearch.github.io/wiki/hardware/cpu/" sourceLines="264-282" title="CPU" status="text-reviewed" verification="community-wiki-not-independently-tested">
+      <finding>Xbox One family uses eight-core AMD Jaguar APUs with integrated Radeon graphics; this statement does not cover Series consoles.</finding>
+      <apu model="Xbox One" part="X887732-001" chip="DG3001FEG84HR" />
+      <apu model="Xbox One S" part="X949211-001" chip="DG4001FYG87IA" cpuGHz="1.75" gpuMHz="914" />
+      <apu model="Xbox One X" part="X950118-002" chip="DG5700GDA87IE" cpuGHz="2.3" gpuMHz="1170" />
+      <apu model="Xbox One X XDK" part="M1005792-001" chip="DG5901GDA87IE" />
+      <apu model="Xbox One X XDK prototype" part="M1005794-001" chip="ZG5701T8A87E9" />
+    </article>
+    <article url="https://xboxoneresearch.github.io/wiki/console-models/devkit-types/" sourceLines="268-314" title="Devkit types" status="text-reviewed" verification="community-wiki-not-independently-tested">
+      <finding>Capability certificates (certkeys.bin) are signed and console-bound through SOCID; PSP and HostOS regulate capabilities.</finding>
+      <devkit name="SRA" id="0x2001">Legacy WinRT shared-resource apps</devkit>
+      <devkit name="UWA" id="0x2001">SystemOS UWP development</devkit>
+      <devkit name="ERA" id="0x4001">Game VM development and XTF services</devkit>
+      <devkit name="MS" id="0x6001">Internal development; production content restrictions</devkit>
+      <devkit name="SP" id="0x8001">Security processor development</devkit>
+      <devkit name="Retail" id="unknown">Production-content debugging</devkit>
+      <devkit name="Godbox" id="unknown">Privileged internal debugging; full and restricted variants</devkit>
+      <finding>Hardware photos and linked certificate documentation not yet reviewed. Software capability classification is distinct from physical kit model.</finding>
+    </article>
+    <article url="https://xboxoneresearch.github.io/wiki/console-models/retail-xone-skus/" sourceLines="282-479" title="Retail SKUs" status="text-reviewed" verification="community-wiki-not-independently-tested">
+      <finding>Work-in-progress community inventory distinguishes PCB label and soldermask identifiers. Several boards share soldermask IDs; some entries lack photographs or component details.</finding>
+      <sku model="Durango" label="X884497-001 Rev F-2" soldermask="X877750-003" />
+      <sku model="Durango" label="X884498-001 Rev F-2" soldermask="X877750-003" />
+      <sku model="Durango" label="X895857-001 Rev C" soldermask="X877750-003" />
+      <sku model="Durango" label="X895857-050 Rev A" soldermask="X877750-003" />
+      <sku model="Silverton" label="X903308-001 Rev A-1" soldermask="X887998-011" />
+      <sku model="Silverton" label="X940636-001 Rev A" soldermask="X902472-006" />
+      <sku model="Silverton" label="X933919-001 Rev C" soldermask="unknown" />
+      <sku model="Carmel" label="X900499-001 Rev C" soldermask="X887998-010" />
+      <sku model="One S" label="M1096336-001 Rev D" soldermask="M1087066-001" />
+      <sku model="One S" label="M1006461-001 Rev C" soldermask="unknown" />
+      <sku model="One S all digital" label="M1121607-001 Rev A" soldermask="M1087066-001" />
+      <sku model="One X" label="M1069869-001" soldermask="M1037358-004" />
+      <sku model="One X" label="M1118252-001" soldermask="M1037358-005" />
+      <sku model="Series S" label="M1190725-001" soldermask="M1170616-005" />
+      <sku model="Series X" label="unknown" soldermask="M1157007-001" />
+      <finding>Silverton and Carmel entries report changes to eMMC/southbridge voltage regulation; One S all-digital lacks optical drive; Cyberpunk One X board has a custom startup sound speaker. Images not reviewed.</finding>
+    </article>
+    <article url="https://xboxoneresearch.github.io/wiki/boot/bootloaders/" sourceLines="270-370" title="Bootchain" status="text-reviewed" verification="community-wiki-not-independently-tested">
+      <finding>Scope is Xbox One original/S/X; Series uses SSD rather than eMMC as primary boot medium and may differ.</finding>
+      <finding>SMC startup includes ROM and flash stages; SP startup includes ROM stage and two boot.bin stages. The security processor establishes trust and loads 2BL; 2BL initializes remaining hardware and starts Host VBI.</finding>
+      <finding>SCP expands to Streaming Crypto Processor, not Security Cryptographic Processor. Exact initialization phase is uncertain in the source.</finding>
+      <finding>HostOS loads SystemOS VBI and system.xvd; a game launch request causes HostOS to load the game environment VBI and era.xvd or gamecore.xvd.</finding>
+      <correction supersedesTopic="scp">Use Streaming Crypto Processor as the expansion.</correction>
+    </article>
+  </researchBatch>
+  <researchBatch version="1.2" date="2026-12-18" provenance="prior-version-reported">
+    <article id="non-retail-skus" status="reviewed-text" source="https://xboxoneresearch.github.io/wiki/console-models/non-retail-xone-skus/">
+      <summary>Release Xbox One X XDK board label M1041736-001; soldermask M1021605-005. Original Xbox One, One S and prototype XDK sections lack substantive board records.</summary>
+    </article>
+    <article id="southbridge" status="reviewed-text" source="https://xboxoneresearch.github.io/wiki/hardware/southbridge/">
+      <summary>Orion denotes Xbox One southbridge; Santo denotes Series. X861949-005 T6WD5XBG-0003 is listed for One and One S; X861949-007 T6WD5XBG-0003 for One X. Diagram and IEEE reference not inspected.</summary>
+    </article>
+    <article id="emmc" status="reviewed-text" source="https://xboxoneresearch.github.io/wiki/hardware/emmc-flash/">
+      <summary>Flash is accessed through an eMMC controller; filesystem reference is XBFS. One: SK Hynix H26M42003GMR 8 GB. One S: Toshiba THGBMFG6C1LBAIL 8 GB. Board-specific access circuitry differs; One S procedure is absent. External tutorials and diagrams not reviewed.</summary>
+    </article>
+    <article id="post" status="partial-text" source="https://xboxoneresearch.github.io/wiki/hardware/post/">
+      <summary>Southbridge sends POST over I2C address 0x38 to optional MAX6958 display controller. PicoDurangoPOST emulates the display peripheral and reports codes over USB serial. 2BL codes combine phase high byte and AGESA testpoint low byte; FF indicates phase success. PSP codes are not decoded in the reviewed section. Remaining AGESA table and external references pending.</summary>
+      <segmentMask value="0x10" name="CPU" />
+      <segmentMask value="0x30" name="PSP" />
+      <segmentMask value="0x70" name="SMC" />
+      <segmentMask value="0xF0" name="OS" />
+      <severity value="0xE0xx" name="fatal" />
+      <severity value="0xE4xx" name="thermal" />
+      <severity value="0xEAxx" name="reset" />
+      <severity value="0xEBxx" name="boot" />
+      <severity value="0xECxx" name="runtime" />
+    </article>
+    <article id="firmware" status="partial-text" source="https://xboxoneresearch.github.io/wiki/operating-system/firmware/">
+      <summary>Catalog spans 2013–2026 with version, GUID, build tag, date and download fields. Official recovery URL: https://www.xbox.com/xboxone/osu1 . Reviewed 2025 and 2026 rows only; older rows pending. Catalog is not proof of current latest firmware.</summary>
+      <firmwareVersion version="10.0.26100.8866" date="2026-07-15" />
+      <firmwareVersion version="10.0.26100.8569" date="2026-06-30" />
+      <firmwareVersion version="10.0.26100.8561" date="2026-06-12" />
+      <firmwareVersion version="10.0.26100.8556" date="2026-06-10" />
+      <firmwareVersion version="10.0.26100.8064" date="2026-05-06" />
+      <firmwareVersion version="10.0.26100.7815" date="2026-04-21" />
+      <firmwareVersion version="10.0.26100.7807" date="2026-04-15" />
+      <firmwareVersion version="10.0.26100.7018" date="2026-03-24" />
+      <firmwareVersion version="10.0.26100.7010" date="2026-02-18" />
+      <firmwareVersion version="10.0.26100.6214" date="2025-12-03" />
+      <firmwareVersion version="10.0.26100.6194" date="2025-11-12" />
+      <firmwareVersion version="10.0.26100.6171" date="2025-10-22" />
+      <firmwareVersion version="10.0.26100.5735" date="2025-10-09" />
+      <firmwareVersion version="10.0.26100.5730" date="2025-09-23" />
+      <firmwareVersion version="10.0.26100.5362" date="2025-08-13" />
+      <firmwareVersion version="10.0.26100.4857" date="2025-07-07" />
+      <firmwareVersion version="10.0.26100.4855" date="2025-06-19" />
+      <firmwareVersion version="10.0.26100.4026" date="2025-04-28" />
+      <firmwareVersion version="10.0.26100.4020" date="2025-04-16" />
+      <firmwareVersion version="10.0.26100.3364" date="2025-03-04" />
+      <firmwareVersion version="10.0.26100.3362" date="2025-02-19" />
+      <firmwareVersion version="10.0.26100.2913" date="2025-01-14" />
+    </article>
+  </researchBatch>
+  <researchBatch version="1.3" date="2026-12-18" provenance="prior-version-reported">
+    <article name="SBFS" status="text-reviewed-summary" url="https://xboxoneresearch.github.io/wiki/boot/southbridge-file-system/" sourceLines="272-337">
+      <finding>Series consoles have SBFS in addition to XBFS; total size unknown.</finding>
+      <finding>Little endian; page size 0x1000; 24 entries; header size 0x1C0; entry size 0x10.</finding>
+      <finding>Header locations 0x10000 and 0x11000; sequence wraps modulo 256.</finding>
+      <finding>Header includes format and layout versions, entry array and SHA-256 digest. Entries encode offset and size in pages.</finding>
+      <finding>Known contents include SMC firmware, bootloaders, sound data (tentative), error log, dynamic configuration and boot capability certificate.</finding>
+      <finding>Referenced parser: sbfs-tool (Go); repository not reviewed.</finding>
+    </article>
+    <article name="XBFS" status="text-reviewed-summary" url="https://xboxoneresearch.github.io/wiki/boot/xbox-boot-file-system/" sourceLines="278-404">
+      <finding>Pre-Series raw size 0x13C000000; logical size 0x13B000000. Series logical size 0x40000000.</finding>
+      <finding>Little endian; 58 entries; page size 0x1000; header 0x400 bytes; entries 0x10 bytes.</finding>
+      <finding>Pre-Series header locations 0x10000, 0x810000, 0x820000; Series locations 0 and 0x18008000.</finding>
+      <finding>Header includes versions, sequence, UUID and SHA-256 digest; sequence wraps modulo 256.</finding>
+      <finding>Series image offset adjustment 0x6000 reported; cause uncertain.</finding>
+      <finding>Firmware 10.0.10586.1029 inventory includes system.xvd, host.xvd, settings.xvd, boot.bin, smcfw.bin, bootanim.dat and configuration files. XVD payloads remain encrypted even when headers are plaintext.</finding>
+      <finding>Referenced tools: QuantumTunnel, xvdtool, xbfs-tool; not independently reviewed.</finding>
+    </article>
+    <article name="Virtual Boot Image" status="text-reviewed-summary" url="https://xboxoneresearch.github.io/wiki/boot/vbi/" sourceLines="280-417">
+      <finding>VBI packages early OS components including loader block, kernel and host hypervisor; stored in bootable XVD user data or host boot.bin.</finding>
+      <finding>Header includes minimum version, header size, image size, physical base, trampoline address, data offset, flags and directory count. Directory records contain offset and size (two uint32 fields).</finding>
+      <finding>System build 10.0.22621.3444 lists 45 modules; GameCore build 10.0.19041.4350 lists 32. Both include ntoskrnl.exe, hal.dll, xvio.sys, xvsc.sys, ci.dll and ntfs.sys.</finding>
+      <finding>Host reference: xvmm.sys. Article describes privileged developer-mode inspection; not independently tested.</finding>
+    </article>
+    <article name="System Management Controller" status="text-reviewed-summary" url="https://xboxoneresearch.github.io/wiki/boot/smc/" sourceLines="268-333">
+      <finding>Southbridge loads SMC firmware; SMC fuses differ from SoC fuses and between retail and development hardware.</finding>
+      <finding>0SMCBL resides in southbridge mask ROM; same-generation retail and devkit ROM equivalence is tentative.</finding>
+      <finding>Diagnostic output uses SMC UART1, not FACET. Fault classes include reset, fuse verification, integrity, storage and timeout errors.</finding>
+      <finding>1SMCBL and SMCFW sections are explicitly unfinished.</finding>
+    </article>
+  </researchBatch>
+  <researchBatch version="1.4" date="2026-12-18" provenance="prior-version-reported">
+    <article url="https://xboxoneresearch.github.io/wiki/hardware/facet/" status="text-excerpt-reviewed" sourceLines="274-361">
+      <summary>FACET supports storage, I2C POST, kernel and southbridge debugging. J4E1 on One/One S; J22 on One X; 26 pins, 2 mm pitch. FACET2 FAB A X877922-001 uses FT4232, four seven-segment displays and I2C address 0x38. Library dsmcdll.dll. SMC UART routing differs from header labeling.</summary>
+    </article>
+    <article url="https://xboxoneresearch.github.io/wiki/hardware/hdt_amd_hardware_debug_tool/" status="text-excerpt-reviewed" sourceLines="321-359">
+      <summary>Wombat FPGA versions 1.5.0 and 1.5.1 are reported. HDT18 is described as nonpublic software. Early boot tracing support is uncertain; capability certificates and boot stages may restrict debugging. Proposed timing requirements are speculative.</summary>
+    </article>
+    <article url="https://xboxoneresearch.github.io/wiki/hardware/wifi/" status="text-excerpt-reviewed" sourceLines="286-374">
+      <summary>Original Xbox One wireless board uses two USB interfaces and 3.3 V supply, not standard 5 V. Marvell VID 0x1286; 88W8897 PID 0x2045; 88W8782U PID 0x2040 for accessories. Both require firmware upload. Article describes an 8-pin connection but lists a 12-pin connector; verify physical revision.</summary>
+    </article>
+    <article url="https://xboxoneresearch.github.io/wiki/hardware/ethernet/" status="text-excerpt-reviewed" sourceLines="260-269">
+      <summary>Wiki reports gigabit Ethernet across revisions. Original One: Realtek RTL8151GNM; One S/X: RTL8111HM.</summary>
+    </article>
+    <article url="https://xboxoneresearch.github.io/wiki/hardware/optical-disc-drive/" status="text-excerpt-reviewed" sourceLines="286-353">
+      <summary>XGD4 denotes Xbox One game discs. ELK: DG-6M1S-01B/02B/03B; CORDOVA: DG-6M2S-01B; MONTEREY: DG-6M5S-01B/02B. Firmware versions 3253, 011V, 017V, 018V respectively for documented drive variants. Update logs at SystemSupport\oddfwupd\X.log. Media detection uses flags in Windows.Xbox.Management.Devices metadata.</summary>
+    </article>
+    <article url="https://xboxoneresearch.github.io/wiki/hardware/odd-firmware-update-log/" status="text-excerpt-reviewed" sourceLines="265-344">
+      <summary>Historical update logs distinguish absent, incorrect and mismatched paired drives. Early 2013 drives reportedly had unfinished firmware; day-one update changed firmware state. Remaining log entries not reviewed.</summary>
+    </article>
+    <article url="https://xboxoneresearch.github.io/wiki/hardware/rf-unit/" status="text-excerpt-reviewed" sourceLines="300-416">
+      <summary>Original front panel Lithium X867281-005 includes IR receiver, antenna and ISD9160F sound/button controller; wireless radio is on separate WiFi module. Nuvoton communicates with southbridge over I2C. One S front panel Sodium; One X Cactus, which lacks front-panel I2C according to wiki. Later sound chip population reportedly limited to special editions.</summary>
+    </article>
+    <article url="https://xboxoneresearch.github.io/wiki/hardware/xdk_transfer/" status="text-excerpt-reviewed" sourceLines="267-303">
+      <summary>Developer transfer accessory intended for high-speed GPU diagnostic data. Two ATMLH532 EEPROMs and two CYUSB3014-BZXI controllers, rated 5 Gbit/s USB. SystemOS xbtplinkc.sys is Xbox Transport Protocol Link Client; xbtp.dll reported in J:\tools. HostOS provider counterpart and game-build transfer use are hypotheses.</summary>
+    </article>
+  </researchBatch>
+  <researchBatch version="1.5" date="2026-12-18" provenance="prior-version-reported">
+    <article url="https://xboxoneresearch.github.io/wiki/operating-system/harddrive-partitioning/" status="text-excerpt-reviewed" sourceLines="270-319">
+      <summary>GPT and NTFS on internal and external drives. Historical internal capacities as of September 2019: 500 GB, 1 TB, 2 TB. External game storage: USB 3.0, minimum 128 GB. Protective MBR signature at 0x1FE: conventional 55 AA, Xbox external 99 CC.</summary>
+      <partition name="Temp Content" guid="B3727DA5-A3AC-4B3D-9FD6-2EA54441011B" sizeBytes="44023414784" />
+      <partition name="System Support" guid="C90D7A47-CCB9-4CBA-8C66-0459F6B85724" sizeBytes="42949672960" />
+      <partition name="System Update" guid="9A056AD7-32ED-4141-AEB1-AFB9BD5565DC" sizeBytes="12884901888" />
+      <partition name="System Update 2" guid="24B2197C-9D01-45F9-A8E1-DBBCFA161EB2" sizeBytes="7516192768" />
+      <partition name="User Content 500 GB" guid="A2344BDB-D6DE-4766-9EB5-4109A12228E5" sizeBytes="391915765760" />
+      <partition name="User Content 1 TB" guid="25E8A1B2-0B2A-4474-93FA-35B847D97EE5" sizeBytes="838592364544" />
+      <partition name="User Content 2 TB" guid="5B114955-4A1C-45C4-86DC-D95070008139" sizeBytes="1784558911488" />
+    </article>
+    <article url="https://xboxoneresearch.github.io/wiki/operating-system/telemetry/" status="text-excerpt-reviewed" sourceLines="262-289">
+      <summary>ETW supplies telemetry; extended usage data increases collection. Named services include xbblackbox, etwuploaderservice, xbdiagservice and diagtrack. Reported data categories include process and service metadata, device details, controller status, UI metrics and GPU faults.</summary>
+    </article>
+    <article url="https://xboxoneresearch.github.io/wiki/operating-system/event-tracing/" status="text-excerpt-reviewed" sourceLines="270-364">
+      <summary>xbdiagcap.exe captures predefined providers; xperf.exe supports general ETW. Windows Performance Analyzer reads ETL traces. Capture path reportedly changed around mid-2025 from T:\xbdiag_capture to T:\Windows\Temp\XBDiagPackage. Provider catalog references build 10.0.22621.2864; full catalog not reviewed.</summary>
+    </article>
+    <article url="https://xboxoneresearch.github.io/wiki/operating-system/protocol-URIs/" status="text-excerpt-reviewed" sourceLines="260-337">
+      <summary>Manifest-derived protocol registrations for build 10.0.19041.6630. Registration does not imply current availability or authorization.</summary>
+      <protocol package="Xbox.Guide" uri="guide://" />
+      <protocol package="Xbox.Dashboard" uri="xbox-gamehub://" />
+      <protocol package="Xbox.Dashboard" uri="achievements://" />
+      <protocol package="Xbox.Dashboard" uri="ms-xbox-achievements://" />
+      <protocol package="Xbox.Dashboard" uri="ms-xbox-gamedvr2://" />
+      <protocol package="Xbox.Dashboard" uri="social://" />
+      <protocol package="Xbox.Dashboard" uri="gamedvr2://" />
+      <protocol package="Xbox.Dashboard" uri="ms-xbox-dashboard://" />
+      <protocol package="Xbox.Dashboard" uri="ms-xbl-achievements://" />
+      <protocol package="Xbox.Dashboard" uri="ms-xbl-gamedvr2://" />
+      <protocol package="Xbox.Dashboard" uri="screenshots://" />
+      <protocol package="Xbox.Dashboard" uri="xbox-club://" />
+      <protocol package="Xbox.Dashboard" uri="gameclips://" />
+      <protocol package="Xbox.Dashboard" uri="ms-xbl-281d1c2f://" />
+      <protocol package="Xbox.Dashboard" uri="library://" />
+      <protocol package="Microsoft.Xbox.Settings" uri="kinecttuner://" />
+      <protocol package="Microsoft.Xbox.Settings" uri="ms-settings://" />
+      <protocol package="Microsoft.Xbox.Settings" uri="ms-xbl-6d83c5c3://" />
+      <protocol package="Microsoft.Xbox.Settings" uri="settings://" />
+      <protocol package="Microsoft.WindowsStore" uri="zune://" />
+      <protocol package="Microsoft.WindowsStore" uri="ms-windows-store2://" />
+      <protocol package="Microsoft.WindowsStore" uri="xboxmusic://" />
+      <protocol package="Microsoft.WindowsStore" uri="microsoftmusic://" />
+      <protocol package="Microsoft.WindowsStore" uri="ms-windows-store://" />
+      <protocol package="Microsoft.WindowsStore" uri="microsoftvideo://" />
+      <protocol package="Xbox.StorageManagement" uri="storagemanagement://" />
+      <protocol package="Xbox.NetworkTroubleshooter" uri="networktroubleshooter://" />
+      <protocol package="Microsoft.XboxDevices" uri="xboxaccessories://" />
+      <protocol package="Microsoft.XboxDevices" uri="ms-xbl-2d34608b://" />
+      <protocol package="Xbox.HDRGameCalibration" uri="hdrgamecalibration://" />
+      <protocol package="Microsoft.BlurayPlayer" uri="ms-xbl-6cded184://" />
+      <protocol package="Microsoft.BlurayPlayer" uri="blurayplayer://" />
+      <protocol package="Microsoft.BlurayPlayer" uri="dvdplayer://" />
+    </article>
+    <article url="https://xboxoneresearch.github.io/wiki/boot/bootanimation/" status="text-excerpt-reviewed" sourceLines="278-345">
+      <summary>bootanim.dat resides in XBFS. Model-specific proprietary GPU-related payload; exact interpretation remains conjectural. FS01 magic observed, FSEG reported on some revisions. PEAKH marker observed on Series sample but absent on One S sample. Entropy observations alone do not prove absence of encryption or compression.</summary>
+      <field offset="0x00" length="4" type="uint" name="Magic" />
+      <field offset="0x04" length="4" type="uint" name="SectionIndex" />
+      <field offset="0x08" length="4" type="uint" name="SectionSize" />
+    </article>
+  </researchBatch>
+  <researchBatch version="1.6" date="2026-12-18" provenance="prior-version-reported">
+    <article url="https://xboxoneresearch.github.io/wiki/operating-system/xbox-operating-system/" status="text-excerpt-reviewed">
+      <summary>Host manages VMs and hardware; original foundation Windows 8 LNM. SystemOS uses OneCoreUAP and runs store apps. ERA targets XDK games; GameCore uses headless WCOS.</summary>
+      <environment name="HostOS">
+        <volume name="Internal Flash" mount="F:" purpose="XBFS exposed through driver" />
+        <volume name="host.xvd" mount="C:" purpose="Host installation" />
+        <volume name="User Content" mount="E:" purpose="XVC storage" />
+        <volume name="System Update" mount="R:" purpose="Boot slots" />
+        <volume name="System Update 2" mount="J:" purpose="Secondary update" />
+        <volume name="System Support" mount="G or Q:" purpose="Settings and temporary data" />
+        <volume name="HostTools.xvd" mount="D:" purpose="Optional tools" />
+        <volume name="Temp Content" mount="V:" purpose="Paging and temporary disks" />
+      </environment>
+      <environment name="SystemOS">
+        <volume name="system.xvd" mount="C:" purpose="System" />
+        <volume name="systemaux.xvd" mount="X:" purpose="Inbox apps" />
+        <volume name="systemauxf.xvd" mount="Y:" purpose="Inbox apps" />
+        <volume name="$sosrst.xvd" mount="T:" purpose="Temporary" />
+        <volume name="systemtools.xvd" mount="J:" purpose="Dev only" />
+        <volume name="settings-saved.xvd" mount="S:" purpose="Settings" />
+        <volume name="systemmisc.xvd" mount="M:" purpose="Boot files" />
+        <volume name="user.xvd" mount="U:" purpose="User data" />
+        <volume name="user-devkit.xvd" mount="U:" purpose="Dev only" />
+        <volume name="USB storage" mount="D:" purpose="Media" />
+        <volume name="Optical drive" mount="O:" purpose="Read only" />
+      </environment>
+      <environment name="ERA">
+        <volume name="ERA.xvd" mount="C:" purpose="OS" />
+        <volume name="Game.XVC" mount="G:" purpose="Game" />
+        <volume name="tempXX" mount="T:" purpose="Temporary" />
+        <volume name="ERATools.xvd" mount="J:" purpose="Development tools" />
+      </environment>
+    </article>
+    <article url="https://xboxoneresearch.github.io/wiki/operating-system/era-gamecore/" status="text-excerpt-reviewed">
+      <summary>Historical version catalog includes OS family, build, timestamps, byte sizes and hashes. Selected 2015–2017 rows inspected; full catalog pending.</summary>
+    </article>
+    <article url="https://xboxoneresearch.github.io/wiki/operating-system/xbox-ui/" status="text-excerpt-reviewed">
+      <summary>XboxUI framework resides in system.xvd at C:\Windows\XboxUI. SystemOS uses win32kmin.sys rather than win32kfull.sys; conventional Win32 window rendering generally incompatible. Diagram not inspected.</summary>
+    </article>
+    <article url="https://xboxoneresearch.github.io/wiki/operating-system/default-app/" status="text-excerpt-reviewed">
+      <summary>Built-in DefaultApp application identifier: DefaultApp_cw5n1h2txyewy!App. Wiki describes launch from development mode; screenshots not inspected.</summary>
+    </article>
+    <article url="https://xboxoneresearch.github.io/wiki/games/savegames/" status="text-excerpt-reviewed">
+      <summary>Save containers reside on temporary storage [XTE:] with names ConnectedStorage-retail and ConnectedStorage for retail and XDK respectively. Blob types: binary 0x1, JSON 0x2, config 0x3. Save types: user 0x1, machine 0x5.</summary>
+    </article>
+  </researchBatch>
+  <researchBatch version="1.7" date="2026-12-18" provenance="prior-version-reported">
+    <article url="https://xboxoneresearch.github.io/wiki/faq/" status="text-reviewed" name="Virtualization and modes">
+      <finding>Retail and developer mode use distinct boot slots and separate settings and user data. Internal development hardware may use a third slot.</finding>
+      <finding>Hydra is described as a Hyper-V-derived virtualization system; exact implementation claims remain unverified.</finding>
+      <finding>HostOS manages hardware and VMs; SystemOS runs dashboard and apps; ERA handles native games.</finding>
+    </article>
+  </researchBatch>
+  <researchBatch version="1.8" status="partial-source-review" provenance="prior-version-reported">
+    <article name="Registry and firewall" status="excerpt-reviewed">
+      <reference url="https://xboxoneresearch.github.io/wiki/operating-system/registry/" />
+      <finding>Xbox-specific firewall rules reside in HKLM\OSDATA\FwStore\Local\FirewallXboxRules.</finding>
+      <finding>Rules encode activation, direction, protocol, application and service metadata. Examples cover WebManagement, QWave, AJRouter and OneCoreDbgSrv.</finding>
+      <finding>ERA temporary virtual disk associations reside under OSDATA Software Microsoft Durango EraTemporaryXvds.</finding>
+    </article>
+    <article name="Game launch architecture" status="excerpt-reviewed">
+      <reference url="https://xboxoneresearch.github.io/wiki/games/launching/" />
+      <finding>SystemOS and HostOS coordinate a fresh GameOS VM for game launches; titles may supply their own OS image.</finding>
+      <finding>SystemOS components include eraproxyapp.exe, eracontrol.exe and xvmctrl.sys; GameOS components include xamss.exe and comsrvhost.exe.</finding>
+      <finding>VM lifecycle includes launch, termination, restoration, suspension and information queries.</finding>
+      <finding>Game preparation includes locale settings, title storage and temporary storage mounting, and loading title registry data.</finding>
+    </article>
+    <article name="Virtual machine communication" status="excerpt-reviewed">
+      <reference url="https://xboxoneresearch.github.io/wiki/faq/" />
+      <finding>The wiki describes XVIO as using shared-memory ring buffers for guest-host communication; this is a research characterization, not a complete protocol specification.</finding>
+      <finding>SystemOS proxy processes mediate controller input and audiovisual output for XDK and GameCore games.</finding>
+    </article>
+  </researchBatch>
+  <researchBatch version="1.9" status="partial-source-review" provenance="prior-version-reported">
+    <article name="XEO3 emulator" status="excerpt-reviewed">
+      <reference url="https://xboxoneresearch.github.io/wiki/games/xeo3-x360-classic-xbox-emulator/" />
+      <finding>emu.exe runs in ERA and emulates original Xbox and Xbox 360.</finding>
+      <finding>JIT is default; interpreter is an alternative. Virtual DVD, flash, HDD and two memory units are supported.</finding>
+      <finding>LaunchArguments.txt and ScorpioLaunchArguments.txt provide title-specific configuration; the latter supports enhancements on One X and Series.</finding>
+      <finding>Guest kernel and hypervisor data filenames are xboxkrnlce.exe and xboxkrnlce.hvdata.</finding>
+      <finding>Compatibility titles contain DirectX 11 shader DLLs; shader conversion is not fully understood. BackgroundShaderCompiler.exe appears to provide runtime shader compilation.</finding>
+    </article>
+    <article name="Optical media" status="excerpt-reviewed">
+      <reference url="https://xboxoneresearch.github.io/wiki/hardware/optical-disc-drive/" />
+      <finding>Xbox One game discs are XGD4.</finding>
+      <finding>DetectedContentTypes is a uint flags enum identified in Windows.Xbox.Management.Devices metadata.</finding>
+      <finding>Media flags: nothing=0, Xbox One=1, Xbox 360=2, DVD movie=4, audio=8, data=0x10, undetermined audio=0x20, undetermined data=0x40, VCD=0x80, SVCD=0x100, DVD audio=0x200, DCF pictures=0x400, Blu-ray movie=0x800, original Xbox=0x1000.</finding>
+    </article>
+    <article name="Game VM lifecycle" status="excerpt-reviewed">
+      <reference url="https://xboxoneresearch.github.io/wiki/games/launching/" />
+      <finding>Wiki reports one GameOS instance before Series; Series X Quick Resume permits up to three instances with only one running and others suspended. This is a reported observation, not a universal current limit.</finding>
+    </article>
+  </researchBatch>
+  <researchBatch version="2.0" status="partial-source-review" provenance="prior-version-reported">
+    <article name="Update groups" status="excerpt-reviewed">
+      <reference url="https://xboxoneresearch.github.io/wiki/xbox-live/update-group-ids/" />
+      <updateGroup name="NO_UPDATE_GROUP_ID" guid="b2dbed33-2845-44cc-a7a1-4a9afb29d8d9">No automatic offers</updateGroup>
+      <updateGroup name="LATEST_PRODUCTION_GROUP_ID" guid="7432ae99-8c09-48dd-99f9-a2697499e240">General availability</updateGroup>
+      <updateGroup name="LATEST_PREVIEW_GROUP_ID" guid="a8153054-1a1b-47cc-acc9-9aed90c1f8db">Skip Ahead</updateGroup>
+      <updateGroup name="PublicInsider0" guid="71860d74-c3f8-43e8-be56-564cb365ca94">Alpha</updateGroup>
+      <updateGroup name="PublicInsider10" guid="c661a50c-e675-4ff3-a76a-2a6750a4a24b">Alpha Skip Ahead</updateGroup>
+      <updateGroup name="Canary0" guid="1c22935f-ff5a-4a50-803b-8c026fe40af8">Internal nightly</updateGroup>
+      <updateGroup name="Canary1" guid="d8e8c84c-3161-4e75-8243-2420d2224599">Next milestone</updateGroup>
+      <updateGroup name="Canary2" guid="3bfd33ac-59a5-443f-a800-75fe6e7f8190">Current milestone</updateGroup>
+      <updateGroup name="TakehomeInsider0" guid="19fb59b8-2784-402d-9156-6926f7b11371">Team Xbox</updateGroup>
+      <updateGroup name="SelfhostInsider0" guid="34522eb7-9834-4955-bc94-db6054e80019">Microsoft employees</updateGroup>
+      <updateGroup name="KeystoneNoUpdate" guid="1d958d8d-6601-41fa-b991-da708dbf2434">Keystone policy</updateGroup>
+      <updateGroup name="LegacyXboxOneXPreview" guid="4c7b5690-51f1-46f1-aa3f-56acca3fef14">Legacy One X</updateGroup>
+      <updateGroup name="LegacyScarlettPreview" guid="5717a484-ac17-434e-bfe0-13da318c2484">Legacy Scarlett</updateGroup>
+      <updateGroup name="DevkitUnknown" guid="4bb8a3ee-fd84-46f3-8deb-9616d0f6a0bd">Certificate-dependent</updateGroup>
+    </article>
+    <article name="XSTS tokens" status="excerpt-reviewed">
+      <reference url="https://xboxoneresearch.github.io/wiki/xbox-live/xsts-token/" />
+      <identity name="xdi">Device</identity>
+      <identity name="xti">Title</identity>
+      <identity name="xsi">Service</identity>
+      <identity name="xui">User array</identity>
+      <identity name="xai">Aggregate user privileges</identity>
+    </article>
+    <article name="HRESULT codes" status="excerpt-reviewed">
+      <reference url="https://xboxoneresearch.github.io/wiki/xbox-live/hresult-error-codes/" />
+      <error name="S_OK" hex="0x00000000" decimal="0" />
+      <error name="E_NOTIMPL" hex="0x80004001" decimal="-2147467263" />
+      <error name="E_OUTOFMEMORY" hex="0x8007000E" decimal="-2147024882" />
+      <error name="E_INVALIDARG" hex="0x80070057" decimal="-2147024809" />
+      <error name="E_ABORT" hex="0x80004004" decimal="-2147467260" />
+      <error name="E_FAIL" hex="0x80004005" decimal="-2147467259" />
+      <error name="E_ACCESSDENIED" hex="0x80070005" decimal="-2147024891" />
+      <error name="E_PENDING" hex="0x8000000A" decimal="-2147483638" />
+      <error name="E_UNEXPECTED" hex="0x8000FFFF" decimal="-2147418113" />
+      <error name="E_POINTER" hex="0x80004003" decimal="-2147467261" />
+      <error name="E_TIME_CRITICAL_THREAD" hex="0x800701A0" decimal="-2147024480" />
+      <error name="E_NO_TASK_QUEUE" hex="0x800701AB" decimal="-2147024469" />
+      <error name="E_NOT_SUPPORTED" hex="0x80070032" decimal="-21474846" />
+      <error name="E_NOT_SUFFICIENT_BUFFER" hex="0x8007007A" decimal="-2147024774" />
+      <error name="E_NOINTERFACE" hex="0x80004002" decimal="-2147467262" />
+      <error name="E_BOUNDS" hex="0x8000000B" decimal="-2147483637" />
+      <error name="HTTP_E_STATUS_NOT_FOUND" hex="0x80190194" decimal="-2145844844" />
+      <error name="HTTP_E_STATUS_FORBIDDEN" hex="0x80190193" decimal="-2145844845" />
+      <error name="E_XAL_NETWORK" hex="0x89235106" decimal="-1994174202" />
+      <error name="E_XAL_UIREQUIRED" hex="0x89235108" decimal="-1994174200" />
+      <error name="E_XBL_AUTH_NO_TOKEN" hex="0x89235206" decimal="-1994173946" />
+    </article>
+    <article name="JWT relying parties" status="excerpt-reviewed">
+      <reference url="https://xboxoneresearch.github.io/wiki/xbox-live/jwt-token-relyingparties/" />
+      <mapping host="musicdelivery-ssl.xboxlive.com" audience="http://music.xboxlive.com" />
+      <mapping host="cloudcollection-ssl.xboxlive.com" audience="http://music.xboxlive.com" />
+      <mapping host="websockets.platform.bing.com" audience="http://platform.bing.com/" />
+      <mapping host="websockets.platform.bing-int.com" audience="http://platform.bing.com/" />
+      <mapping host="inventory.xboxlive.com" audience="http://licensing.xboxlive.com" />
+      <mapping host="licensing.xboxlive.com" audience="http://licensing.xboxlive.com" />
+      <mapping host="accountstroubleshooter.xboxlive.com" audience="http://accounts.xboxlive.com" />
+      <mapping host="gamertag.xboxlive.com" audience="http://accounts.xboxlive.com" />
+      <mapping host="help.ui.xboxlive.com" audience="http://uxservices.xboxlive.com" />
+    </article>
+  </researchBatch>
+  <researchBatch version="2.1" date="2026-12-18" provenance="prior-version-reported">
+    <article name="Disc to Digital" status="article-text-reviewed" url="https://xboxoneresearch.github.io/wiki/games/disc-to-digital/" sourceLines="search excerpt">
+      <summary>Server validates physical disc authentication data and maps package identity to commerce entitlement. Repeat claims return existing entitlement. Observations cover two discs only. Inventory and storefront metadata refresh follow successful claims.</summary>
+      <relationship source="disc identity" target="store product" type="server-validated entitlement mapping" />
+      <uncertainty>Eligibility and generalization to other discs not established.</uncertainty>
+    </article>
+    <article name="Clip.idx" status="article-text-reviewed" url="https://xboxoneresearch.github.io/wiki/file-formats/clip-idx/" sourceLines="266-304">
+      <summary>License metadata index, not the actual SPLicenseBlock payload. Created by MicrosoftXboxSecurityClip.exe at S:/Clip/clip.idx. Exact purpose uncertain.</summary>
+      <layout countBytes="4" recordBytes="84" hashBytes="32" sizeFormula="4 + 84 * count + 32" />
+      <field offset="0x00" length="0x10" type="GUID" name="KeyID" />
+      <field offset="0x10" length="0x10" type="GUID" name="LicenseID" />
+      <field offset="0x20" length="0x10" type="GUID" name="UplinkKeyID" />
+      <field offset="0x30" length="0x10" type="GUID" name="BindingToIdentity" />
+      <field offset="0x40" length="0x08" type="double" name="AbsoluteBeginDate" />
+      <field offset="0x48" length="0x08" type="double" name="AbsoluteExpirationDate" />
+      <field offset="0x50" length="0x04" type="flags" name="LicenseFlags" />
+      <uncertainty>Flag names in source are estimates; hash algorithm not specified.</uncertainty>
+    </article>
+    <article name="XVI" status="article-text-reviewed" url="https://xboxoneresearch.github.io/wiki/file-formats/xvi/" sourceLines="260-276" size="0x1000">
+      <summary>Metadata adjacent to downloaded XVD files; exact role uncertain.</summary>
+      <field offset="0x00" length="0x08" type="uint64" name="magic crdi-xvc" />
+      <field offset="0x08" length="0x238" type="bytes" name="unknown" />
+      <field offset="0x240" length="0x10" type="bytes" name="ContentId" />
+      <field offset="0x250" length="0x10" type="bytes" name="Other Id" />
+      <field offset="0x260" length="0xDA0" type="bytes" name="unknown" />
+    </article>
+    <article name="XCT" status="article-text-reviewed" url="https://xboxoneresearch.github.io/wiki/file-formats/xct/" sourceLines="260-281">
+      <summary>XVD-related format with unknown purpose. Listed fields span 128 bytes; total file size not explicitly established.</summary>
+    </article>
+    <article name="Update CDN" status="article-text-reviewed" url="https://xboxoneresearch.github.io/wiki/xbox-live/update-cdn/" sourceLines="268-332">
+      <interface name="IsUpdateAvailable" />
+      <interface name="IsUpdateAvailable/Batch" />
+      <interface name="GetSpecificSystemVersion" />
+      <interface name="GetSystemUpdatePackage" />
+      <interface name="GetCacheGroupId" />
+    </article>
+  </researchBatch>
+  <researchBatch version="2.2" date="2026-12-18" provenance="prior-version-reported">
+    <article name="Compilation" url="https://xboxoneresearch.github.io/wiki/development/compiling-for-xbox/" status="source-excerpt-reviewed">
+      <summary>SystemOS uses OneCore-compatible Windows SDK libraries. Recommended workloads are WinUI and desktop C++.</summary>
+    </article>
+    <article name="PC tools" url="https://xboxoneresearch.github.io/wiki/development/pc_tools/" status="source-excerpt-reviewed">
+      <summary>XRF targets SystemOS; xvdtool handles XVD and XVC containers.</summary>
+    </article>
+    <article name="Core tools" url="https://xboxoneresearch.github.io/wiki/development/dev-portal-api/core/tools/" status="source-excerpt-reviewed">
+      <endpoint path="/core/tools" method="GET" status="source-excerpt-reviewed" />
+    </article>
+  </researchBatch>
+  <researchBatch version="2.3" status="partial-source-review" provenance="prior-version-reported">
+    <article title="Installed packages" status="retrieved-text-reviewed" url="https://xboxoneresearch.github.io/wiki/development/dev-portal-api/api/appx-packagemanager-packages/">
+      <endpoint method="GET" path="/api/appx/packagemanager/packages" />
+    </article>
+    <article title="Application lifecycle" status="retrieved-text-reviewed" url="https://xboxoneresearch.github.io/wiki/development/dev-portal-api/api/taskmanager-app/">
+      <endpoint method="POST" path="/api/taskmanager/app" />
+      <endpoint method="DELETE" path="/api/taskmanager/app" />
+    </article>
+    <article title="Known folders" status="retrieved-text-reviewed" url="https://xboxoneresearch.github.io/wiki/development/dev-portal-api/api/filesystem-apps-knownfolders/">
+      <endpoint method="GET" path="/api/filesystem/apps/knownfolders" />
+    </article>
+    <article title="Unregistered applications" status="retrieved-text-reviewed" url="https://xboxoneresearch.github.io/wiki/development/dev-portal-api/ext/app-packagemanager-era-available/">
+      <endpoint method="GET" path="/ext/app/packagemanager/era/available" />
+    </article>
+  </researchBatch>
+  <researchBatch version="2.4" date="2026-12-18" status="documentation-reviewed-not-runtime-tested" provenance="prior-version-reported">
+    <article title="Device Portal app/ext endpoints (23 articles)" status="source-text-reviewed">
+      <summary>Detailed endpoint schemas preserved in prior v2.4–v2.5 files; summarized as topic-index in v3.0.</summary>
+    </article>
+  </researchBatch>
+  <researchBatch version="2.5" date="2026-12-18" status="documentation-reviewed-not-runtime-tested" provenance="prior-version-reported">
+    <article title="Device Portal core/api/etw/wpr/filesystem endpoints (27 articles)" status="source-text-reviewed">
+      <summary>Detailed endpoint schemas preserved in prior v2.5 file; summarized as topic-index in v3.0.</summary>
+    </article>
+  </researchBatch>
+  <!-- Append-only batches from xbox_research_knowledge_map_v3.0_2.xml -->
+  <revisionLineage parentVersion="2.7" parentFilename="xbox_research_knowledge_map_v2.7.xml" parentSha256="0c3de57d724ca00246c01e0fea5d8360567e800e9c9d7d7cc9024323c2d4755b" policy="append-only" />
+  <researchBatch version="2.7" date="2026-12-18" status="mixed-article-and-index-review">
+    <source url="https://xboxoneresearch.github.io/wiki/development/device-portal/" />
+    <purpose>Finish a conceptual inventory of the outstanding Xbox-specific Device Portal extension subjects.</purpose>
+    <article id="trusted-ssh-pins" title="SSH trust management" group="security" status="article-text-reviewed" detailLevel="conceptual-summary">
+      <summary>Development SSH trust records can be cleared as part of managing paired development connections.</summary>
+    </article>
+    <article id="usb-topology" title="USB device topology" group="diagnostics" status="article-text-reviewed" detailLevel="conceptual-summary">
+      <summary>A hierarchical inventory describes connected USB devices and hubs.</summary>
+    </article>
+    <article id="traffic-debugging" title="HTTP proxy diagnostics" group="diagnostics" status="article-text-reviewed" detailLevel="conceptual-summary">
+      <summary>The console development environment has a configurable HTTP debugging integration; changes may take effect after a restart.</summary>
+    </article>
+    <article id="front-panel" title="Development kit front panel" group="hardware" status="article-text-reviewed" detailLevel="conceptual-summary">
+      <summary>The Xbox One X development-kit front panel has a remotely observable display and navigation capability.</summary>
+    </article>
+    <article id="game-events" title="Game event telemetry" group="diagnostics" status="article-text-reviewed" detailLevel="conceptual-summary">
+      <summary>A live event stream reports event names, counts, title context and timestamps.</summary>
+    </article>
+    <article id="http-monitor" title="Application HTTP diagnostics" group="diagnostics" status="article-text-reviewed" detailLevel="conceptual-summary">
+      <summary>The development HTTP monitor is consent-gated and can observe traffic from a non-system foreground application.</summary>
+    </article>
+    <article id="network-credentials" title="Network share credential administration" group="storage" status="article-text-reviewed" detailLevel="conceptual-summary">
+      <summary>Developer share access configuration supports listing share identities and administering stored access information.</summary>
+    </article>
+    <article id="controller-inventory" title="Controller inventory" group="hardware" status="article-text-reviewed" detailLevel="conceptual-summary">
+      <summary>The console reports the number of physically connected controllers.</summary>
+    </article>
+    <article id="remote-input" title="Remote input test support" group="development" status="article-text-reviewed" detailLevel="conceptual-summary">
+      <summary>Authorized development input testing can represent keyboard, mouse and game controller input.</summary>
+    </article>
+    <article id="media-capture" title="Development screenshot capture" group="diagnostics" status="article-text-reviewed" detailLevel="conceptual-summary">
+      <summary>A development screenshot feature produces a PNG image of console output.</summary>
+    </article>
+    <article id="settings-export" title="Developer settings export" group="configuration" status="article-text-reviewed" detailLevel="conceptual-summary">
+      <summary>Developer settings can be serialized into a text key/value representation.</summary>
+    </article>
+    <article id="settings-import" title="Developer settings import" group="configuration" status="article-text-reviewed" detailLevel="conceptual-summary">
+      <summary>A previously recorded settings representation can be imported on compatible development hardware.</summary>
+    </article>
+    <article id="settings-metadata" title="Developer settings descriptions" group="configuration" status="article-text-reviewed" detailLevel="conceptual-summary">
+      <summary>Describes setting name, current value, category, type, disabled flag, reboot flag, and optional bounds/options.</summary>
+    </article>
+    <article id="developer-folder" title="Development file share" group="storage" status="article-text-reviewed" detailLevel="conceptual-summary">
+      <summary>Makes an authorized development folder available over a file-sharing service.</summary>
+    </article>
+    <article id="console-status" title="Console status notifications" group="diagnostics" status="article-text-reviewed" detailLevel="conceptual-summary">
+      <summary>Live status view of development mode, OS release, console identity and current environment.</summary>
+    </article>
+    <article id="update-policy" title="System update policy" group="maintenance" status="article-text-reviewed" detailLevel="conceptual-summary">
+      <summary>Update policy metadata describes applicable software version and permitted downgrade transitions.</summary>
+    </article>
+    <article id="os-recovery" title="Remote OS maintenance and recovery" group="maintenance" status="article-text-reviewed" detailLevel="conceptual-summary">
+      <summary>Development maintenance interface includes OS updating and recovery capabilities.</summary>
+    </article>
+    <article id="account-management" title="Xbox Live account administration" group="accounts" status="article-text-reviewed" detailLevel="conceptual-summary">
+      <summary>Supports management of authorized test users and sign-in state.</summary>
+    </article>
+    <article id="game-save-testing" title="Xbox Live game save testing" group="testing" status="article-text-reviewed" detailLevel="conceptual-summary">
+      <summary>Covers game save test data, provider inventory, transfer, cleanup, and synthetic containers/blobs.</summary>
+    </article>
+    <article id="console-info" title="Xbox information" group="diagnostics" status="article-text-reviewed" detailLevel="conceptual-summary">
+      <summary>Includes model, OS build/edition, development state, and development certificate validity metadata.</summary>
+    </article>
+    <article id="sandbox" title="Xbox Live sandbox environment" group="development" status="article-text-reviewed" detailLevel="conceptual-summary">
+      <summary>Identifies service testing environment; changing on Xbox One requires a restart.</summary>
+    </article>
+    <article id="boot-configuration" title="Unattended startup configuration" group="unattended-setup" status="navigation-index-only" detailLevel="capability-label" />
+    <article id="setup-configuration" title="Unattended setup settings" group="unattended-setup" status="navigation-index-only" detailLevel="capability-label" />
+    <article id="default-setup" title="Default startup configuration" group="unattended-setup" status="navigation-index-only" detailLevel="capability-label" />
+    <article id="setup-logging" title="Unattended setup logging" group="unattended-setup" status="navigation-index-only" detailLevel="capability-label" />
+    <article id="front-panel-quick-actions" title="Front panel quick actions" group="unattended-setup" status="navigation-index-only" detailLevel="capability-label" />
+    <article id="remote-setup" title="Remote unattended configuration" group="unattended-setup" status="navigation-index-only" detailLevel="capability-label" />
+    <article id="setup-testing" title="Unattended setup validation" group="unattended-setup" status="navigation-index-only" detailLevel="capability-label" />
+    <coverage status="inventory-complete-content-partial">
+      <previouslyRecordedOverviewTopics verification="prior-version-reported">77</previouslyRecordedOverviewTopics>
+      <newArticleSummaries>21</newArticleSummaries>
+      <newNavigationOnlyTopics>7</newNavigationOnlyTopics>
+      <overviewTopicsAccountedFor>105</overviewTopicsAccountedFor>
+    </coverage>
+  </researchBatch>
+  <revisionLineage parentVersion="2.8" parentFilename="xbox_research_knowledge_map_v2.8.xml" parentSha256="e1050af111a148a84d652806ef6ba62e02085016d0ab37ad200333a3bb41a297" policy="append-only" />
+  <researchBatch version="2.8" date="2026-12-18" status="purpose-excerpts-and-navigation-reconciled">
+    <purpose>Review the WinRT, XTF and XVIO sections at the architectural and authorized-development level; reconcile the primary site navigation.</purpose>
+    <article id="wiki-home" title="Wiki home" group="site" status="article-purpose-excerpt-reviewed" detailLevel="conceptual-summary" />
+    <article id="winrt-architecture" title="Xbox Windows Runtime" group="winrt" status="article-purpose-excerpt-reviewed" detailLevel="conceptual-summary" />
+    <article id="xtf-overview" title="Xbox tools framework overview" group="xtf" status="article-purpose-excerpt-reviewed" detailLevel="conceptual-summary" />
+    <article id="xvio-overview" title="Xbox virtual I/O overview" group="xvio" status="article-purpose-excerpt-reviewed" detailLevel="conceptual-summary" />
+    <limitations>22 development/architecture pages and the home page reviewed for stated purpose/excerpts; 215 primary nav pages reconciled (176 reviewed/partial, 39 pending in v2.8).</limitations>
+  </researchBatch>
+  <externalResearchBatch version="2.8" date="2026-12-18" status="three-requested-sources-reviewed-with-limitations" separateFromPrimaryWikiCoverage="true">
+    <reference id="hotchips2020" title="Xbox Series X System Architecture" url="https://hc32.hotchips.org/assets/program/conference/day1/HotChips2020_GPU_Microsoft_Jeff_Andrews_v2.pdf" citation="IEEE DOI 10.1109/HCS49909.2020.9220538">
+      <finding topic="SoC">AMD Zen 2 8-core (3.8 GHz no SMT; 3.6 GHz SMT in slides), 52 RDNA 2 CUs (3328 shaders @ 1.825 GHz, 12 FP32 TFLOPS).</finding>
+      <finding topic="memory">16 GB GDDR6 (10 GB + 6 GB interleave), 320-bit, 560 GB/s peak.</finding>
+      <finding topic="die">TSMC N7e, 360 mm², 15.4B transistors.</finding>
+      <finding topic="storage">1 TB NVMe internal + PCIe Gen4 x2 expansion.</finding>
+    </reference>
+    <reference id="retrosix-series-x" title="Microsoft Xbox Series X" url="https://retrosix.wiki/wiki/xbox-series-x">
+      <finding topic="repair-index">Daughterboard, white-light startup/shutdown, and motherboard diagnosis hubs (metadata/preview only).</finding>
+    </reference>
+    <reference id="ifixit-series-x-teardown" title="Xbox Series X Teardown" url="https://documents.cdn.ifixit.com/pdf/ifixit/guide_138451_en.pdf" pageCount="16">
+      <finding topic="launch-specs">8-core Zen 2 (3.8 GHz; 3.66 GHz SMT), RDNA 2, 16 GB GDDR6, 1 TB WD SN530 M.2 2230 NVMe, UHD Blu-ray.</finding>
+      <finding topic="power">315 W rated internal PSU (255 W 12 V rail).</finding>
+      <finding topic="repairability">7/10 rating; separate SoC/GDDR6 and southbridge/Ethernet boards.</finding>
+    </reference>
+  </externalResearchBatch>
+  <revisionLineage parentVersion="2.9" parentFilename="xbox_research_knowledge_map_v2.9.xml" parentSha256="afd1031fb6cfcececc56023ddb115b40e28dda0503df3d8cf1ab919f3f032633" policy="append-only" />
+  <researchBatch version="2.9" date="2026-12-18" status="article-purpose-and-defensive-architecture-reviewed">
+    <purpose>Resolve 24 remaining primary navigation topics (200/215 reviewed or partial; 15 historical security pages remaining).</purpose>
+    <article id="recent-changes" title="Recent changes" group="site" status="article-purpose-excerpt-reviewed" detailLevel="conceptual-summary" />
+    <article id="security-design-review" title="General security design" group="security" status="article-purpose-excerpt-reviewed" detailLevel="conceptual-summary" />
+    <article id="psp-review" title="Platform Security Processor" group="security" status="article-purpose-excerpt-reviewed" detailLevel="conceptual-summary" />
+    <article id="code-integrity-review" title="Code integrity" group="security" status="article-purpose-excerpt-reviewed" detailLevel="conceptual-summary" />
+    <article id="certificate-concepts" title="Certificate roles" group="security" status="article-purpose-excerpt-reviewed" detailLevel="conceptual-summary" />
+    <article id="xcrdutil-review" title="XCRDUtil purpose" group="operating-system" status="article-purpose-excerpt-reviewed" detailLevel="conceptual-summary" />
+    <article id="kiosk-review" title="Kiosk mode" group="operating-system" status="article-purpose-excerpt-reviewed" detailLevel="conceptual-summary" />
+    <article id="firewall-review" title="Xbox firewall architecture" group="operating-system" status="article-purpose-excerpt-reviewed" detailLevel="conceptual-summary" />
+    <article id="device-lockout-review" title="Unauthorized device lockout" group="operating-system" status="article-purpose-excerpt-reviewed" detailLevel="conceptual-summary" />
+    <article id="software-inventory-review" title="Xbox software inventory" group="software" status="article-purpose-excerpt-reviewed" detailLevel="conceptual-summary" />
+    <article id="securityclip-review" title="MicrosoftXboxSecurityClip.exe" group="software" status="article-purpose-excerpt-reviewed" detailLevel="conceptual-summary" />
+    <article id="xpal-review" title="Xpal.dll" group="software" status="article-purpose-excerpt-reviewed" detailLevel="conceptual-summary" />
+    <article id="game-disc-review" title="Xbox game disc" group="games" status="article-purpose-excerpt-reviewed" detailLevel="conceptual-summary" />
+    <article id="uwp-retail-policy" title="UWP development and retail-mode distinction" group="general-development" status="article-purpose-excerpt-reviewed" detailLevel="conceptual-summary" />
+    <article id="compatible-software-review" title="Compatible development software" group="general-development" status="article-purpose-excerpt-reviewed" detailLevel="conceptual-summary" />
+    <article id="windows-user-purpose" title="Windows user administration" group="general-development" status="article-purpose-excerpt-reviewed" detailLevel="conceptual-summary" />
+    <article id="codenames-review" title="Hardware and accessory codenames" group="miscellaneous" status="article-purpose-excerpt-reviewed" detailLevel="conceptual-summary" />
+    <article id="review-boot-configuration" title="Unattended startup configuration" group="unattended-setup" status="article-purpose-excerpt-reviewed" supersedesTopic="boot-configuration" />
+    <article id="review-setup-configuration" title="Unattended setup settings" group="unattended-setup" status="article-purpose-excerpt-reviewed" supersedesTopic="setup-configuration" />
+    <article id="review-default-setup" title="Default startup configuration" group="unattended-setup" status="article-purpose-excerpt-reviewed" supersedesTopic="default-setup" />
+    <article id="review-setup-logging" title="Unattended setup logging" group="unattended-setup" status="article-purpose-excerpt-reviewed" supersedesTopic="setup-logging" />
+    <article id="review-front-panel-quick-actions" title="Front panel quick actions" group="unattended-setup" status="article-purpose-excerpt-reviewed" supersedesTopic="front-panel-quick-actions" />
+    <article id="review-remote-setup" title="Remote unattended configuration" group="unattended-setup" status="article-purpose-excerpt-reviewed" supersedesTopic="remote-setup" />
+    <article id="review-setup-testing" title="Unattended setup validation" group="unattended-setup" status="article-purpose-excerpt-reviewed" supersedesTopic="setup-testing" />
+  </researchBatch>
+  <researchBatch version="3.0" date="2026-12-18" status="historical-topic-and-template-review-complete">
+    <purpose>Account for the 15 remaining primary navigation pages through non-operational historical security topic review and defensive classification.</purpose>
+    <historicalTopic id="historical-overview" title="Historical vulnerability research overview" group="historical-index" status="page-opened-topic-level-reviewed" detailLevel="defensive-concept-summary" />
+    <historicalTopic id="browser-resource-isolation" title="Browser resource isolation" group="browser-isolation" status="page-opened-topic-level-reviewed" detailLevel="defensive-concept-summary" />
+    <historicalTopic id="development-privilege-boundaries" title="Development privilege boundaries" group="authorization" status="page-opened-topic-level-reviewed" detailLevel="defensive-concept-summary" />
+    <historicalTopic id="physical-trust-resilience" title="Physical attack resilience" group="hardware-security" status="page-opened-topic-level-reviewed" detailLevel="defensive-concept-summary" />
+    <historicalTopic id="browser-policy-consistency" title="Browser policy consistency" group="policy-enforcement" status="page-opened-topic-level-reviewed" detailLevel="defensive-concept-summary" />
+    <historicalTopic id="service-identity-boundaries" title="Service identity privilege boundaries" group="identity-and-access-management" status="page-opened-topic-level-reviewed" detailLevel="defensive-concept-summary" />
+    <historicalTopic id="system-state-integrity" title="System state integrity" group="storage-and-boot-integrity" status="page-opened-topic-level-reviewed" detailLevel="defensive-concept-summary" />
+    <historicalTopic id="automation-trust" title="Administrative automation trust" group="administrative-controls" status="page-opened-topic-level-reviewed" detailLevel="defensive-concept-summary" />
+    <historicalTopic id="certificate-validation" title="Certificate validation correctness" group="cryptographic-trust" status="page-opened-topic-level-reviewed" detailLevel="defensive-concept-summary" />
+    <historicalTopic id="bootstrap-integrity" title="Bootstrap image integrity" group="secure-boot" status="page-opened-topic-level-reviewed" detailLevel="defensive-concept-summary" />
+    <historicalTopic id="filesystem-resolution" title="Filesystem boundary integrity" group="filesystem-isolation" status="page-opened-topic-level-reviewed" detailLevel="defensive-concept-summary" />
+    <historicalTopic id="application-runtime-containment" title="Application runtime containment" group="runtime-isolation" status="page-opened-topic-level-reviewed" detailLevel="defensive-concept-summary" />
+    <historicalTopic id="browser-engine-safety" title="Browser engine memory safety" group="software-memory-safety" status="page-opened-topic-level-reviewed" detailLevel="defensive-concept-summary" />
+    <historicalTopic id="interface-content-integrity" title="Interface content integrity" group="application-security" status="page-opened-topic-level-reviewed" detailLevel="defensive-concept-summary" />
+    <historicalTopic id="reporting-template" title="Vulnerability report documentation template" group="documentation" status="template-page-reviewed" detailLevel="template-purpose" />
+  </researchBatch>
+  <navigationCoverage version="3.0" asOf="2026-12-18" source="https://xboxoneresearch.github.io/wiki/" status="primary-navigation-accounted-for" estimate="true">
+    <totalVisiblePages>215</totalVisiblePages>
+    <previousArticleOrExcerptReviewed>200</previousArticleOrExcerptReviewed>
+    <additionalHistoricalPurposeReviews>14</additionalHistoricalPurposeReviews>
+    <additionalTemplatePagesReviewed>1</additionalTemplatePagesReviewed>
+    <primaryNavigationPagesAccountedFor>215</primaryNavigationPagesAccountedFor>
+    <unaccountedPrimaryNavigationPages>0</unaccountedPrimaryNavigationPages>
+    <navigationCoveragePercent>100.00</navigationCoveragePercent>
+    <fullTechnicalCoveragePercent>not-measured</fullTechnicalCoveragePercent>
+    <independentRuntimeValidation>not-performed</independentRuntimeValidation>
+    <externalLinkCoverage>not-exhaustive</externalLinkCoverage>
+  </navigationCoverage>
+  <completionSummary version="3.0" status="primary-navigation-complete" scope="cumulative-conceptual-research-reference">
+    <coverageMeaning>215 of 215 visible primary navigation pages accounted for, including 15 historical purpose/template pages. Zero unaccounted primary navigation pages.</coverageMeaning>
+    <remainingDepthWork>Independent checking of earlier partial article excerpts, revision-specific hardware compatibility, inaccessible RetroSix repair article bodies, slide-image details, external references and new site updates may still be needed.</remainingDepthWork>
+    <securityScope>Historical security research is expressed as threat classes and defensive considerations, not a runnable exploitation catalog.</securityScope>
+  </completionSummary>
+</knowledgeMap>

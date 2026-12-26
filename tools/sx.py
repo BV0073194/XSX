@@ -201,7 +201,7 @@ def cmd_stage(args) -> int:
                 sys.stdout.write("\n")
             sys.stdout.flush()
         print(f"[route B] rendered {source} for host_ip {host_ip}", file=sys.stderr)
-        print("Type this into Game Script, then run: python tools/sx.py serve --legacy "
+        print("Type this into Game Script, then run: python tools/sx.py serve "
               "(or payload_server_win_x64.exe --stage2 stage2.bin --run out/run.exe)", file=sys.stderr)
         print("and in another terminal: python tools/sx.py run (or ncat -lvnp 7070)", file=sys.stderr)
         return 0
@@ -278,19 +278,22 @@ def _serve_payloads(args, files) -> int:
             connection, peer = listener.accept()
             with connection:
                 print(f"connection from {peer[0]}:{peer[1]}", flush=True)
-                for name, data in files:
-                    if args.legacy:
-                        connection.sendall(struct.pack(">I", len(data)) + data)
+                try:
+                    for name, data in files:
+                        if args.framing == "legacy":
+                            connection.sendall(struct.pack(">I", len(data)) + data)
+                        else:
+                            name_bytes = name.encode("ascii")
+                            header = struct.pack(">II", len(data), len(name_bytes))
+                            connection.sendall(header + name_bytes + data)
+                        print(f"sent {name} {len(data)} bytes", flush=True)
+                    if args.framing == "legacy":
+                        print("sent legacy length-prefixed payloads; waiting for new connection", flush=True)
                     else:
-                        name_bytes = name.encode("ascii")
-                        header = struct.pack(">II", len(data), len(name_bytes))
-                        connection.sendall(header + name_bytes + data)
-                    print(f"sent {name} {len(data)} bytes", flush=True)
-                if args.legacy:
-                    print("sent legacy length-prefixed payloads; waiting for new connection", flush=True)
-                else:
-                    connection.sendall(b"\x00" * 8)
-                    print("sent terminator; waiting for new connection", flush=True)
+                        connection.sendall(b"\x00" * 8)
+                        print("sent terminator; waiting for new connection", flush=True)
+                except OSError as exc:
+                    print(f"connection from {peer[0]}:{peer[1]} aborted: {exc}; waiting for new connection", flush=True)
             if args.once:
                 return 0
     finally:
@@ -324,7 +327,7 @@ def cmd_serve(args) -> int:
             return 1
         print(f"{name}: {source} bytes={source.stat().st_size} sha256={sha256_file(source)}")
     print(f"listen: {args.host}:{args.port}")
-    if args.legacy:
+    if args.framing == "legacy":
         print("framing: legacy prebuilt-artifact wire format: big-endian u32 file_len, file bytes; "
               "stage2.bin then run.exe; no names or terminator")
     else:
@@ -384,26 +387,33 @@ def _payload_listener(args) -> int:
             if "Exploit succeeded! Running payload!" in transcript:
                 stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
                 transcript_path = ROOT / "logs" / f"transcript-{stamp}.log"
+                notes = "console payload completed"
                 try:
-                    LOG.parent.mkdir(parents=True, exist_ok=True)
+                    transcript_path.parent.mkdir(parents=True, exist_ok=True)
                     transcript_path.write_text(transcript, encoding="utf-8")
-                    build_match = re.search(r"Build number:\s*([0-9.]+)", transcript)
-                    kernel_match = re.search(r"Found likely kernel base:\s*([0-9A-Fa-f]+)", transcript)
-                    run = resolve_run()
+                    notes += f"; transcript {transcript_path.relative_to(ROOT)}"
+                except OSError as exc:
+                    notes += f"; transcript not saved ({exc})"
+                if "S:\\>" in transcript:
+                    notes += "; S:\\> prompt observed"
+                build_match = re.search(r"Build number:\s*([0-9.]+)", transcript)
+                kernel_match = re.search(r"Found likely kernel base:\s*([0-9A-Fa-f]+)", transcript)
+                run = resolve_run()
+                try:
                     payload_hash = sha256_file(run) if run is not None else None
-                    notes = f"console payload completed; transcript {transcript_path.relative_to(ROOT)}"
-                    if "S:\\>" in transcript:
-                        notes += "; S:\\> prompt observed"
-                    record = ledger_record(
-                        "pass",
-                        build=args.build or (build_match.group(1) if build_match else "unknown"),
-                        tier=1,
-                        route=args.route,
-                        duration_ms=duration_ms,
-                        kernel_base=kernel_match.group(1) if kernel_match else None,
-                        payload_sha256=payload_hash,
-                        notes=notes,
-                    )
+                except OSError:
+                    payload_hash = None
+                record = ledger_record(
+                    "pass",
+                    build=args.build or (build_match.group(1) if build_match else "unknown"),
+                    tier=1,
+                    route=args.route,
+                    duration_ms=duration_ms,
+                    kernel_base=kernel_match.group(1) if kernel_match else None,
+                    payload_sha256=payload_hash,
+                    notes=notes,
+                )
+                try:
                     append_log(record)
                     print(f"ledger: pass attempt_n={record['attempt_n']} transcript={transcript_path}",
                           flush=True)
@@ -495,8 +505,13 @@ def build_parser():
     serve.add_argument("--srv", type=Path, help="optional srv.exe to send after run.exe")
     serve.add_argument("--host", default="0.0.0.0")
     serve.add_argument("--port", type=int, default=FILE_PORT)
-    serve.add_argument("--legacy", action="store_true",
-                       help="use prebuilt-artifact framing (u32 lengths only, no names/terminator)")
+    serve.add_argument("--framing", choices=["legacy", "current"], default="legacy",
+                       help="wire format: legacy matches the shipped prebuilt stage1_network and "
+                            "payload_server_win_x64.exe (default); current matches the vendor source tree")
+    serve.add_argument("--legacy", dest="framing", action="store_const", const="legacy",
+                       help="alias for --framing legacy")
+    serve.add_argument("--current", dest="framing", action="store_const", const="current",
+                       help="alias for --framing current")
     serve.add_argument("--once", action="store_true", help="exit after one connection")
     serve.set_defaults(fn=cmd_serve)
 
